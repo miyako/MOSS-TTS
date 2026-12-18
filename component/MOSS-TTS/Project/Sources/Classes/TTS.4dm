@@ -10,13 +10,28 @@ Function version()->$result : Object
 	$result:=This._run(New collection("--version"); 30)
 
 Function models($cacheFolder : Text)->$result : Object
-	$result:=This._run(New collection("models"; "--json"; "--cache-folder"; $cacheFolder); 60)
+	var $arguments : Collection
+	$arguments:=New collection("models"; "--json")
+	If ($cacheFolder#"")
+		$arguments.push("--cache-folder"; $cacheFolder)
+	End if 
+	$result:=This._run($arguments; 60)
 
 Function voices($cacheFolder : Text)->$result : Object
-	$result:=This._run(New collection("voices"; "--json"; "--cache-folder"; $cacheFolder); 60)
+	var $arguments : Collection
+	$arguments:=New collection("voices"; "--json")
+	If ($cacheFolder#"")
+		$arguments.push("--cache-folder"; $cacheFolder)
+	End if 
+	$result:=This._run($arguments; 60)
 
 Function doctor($cacheFolder : Text)->$result : Object
-	$result:=This._run(New collection("doctor"; "--json"; "--cache-folder"; $cacheFolder); 120)
+	var $arguments : Collection
+	$arguments:=New collection("doctor"; "--json")
+	If ($cacheFolder#"")
+		$arguments.push("--cache-folder"; $cacheFolder)
+	End if 
+	$result:=This._run($arguments; 120)
 
 // $options keys (all optional unless noted):
 //  text (Text, required), outputFile (Text, required),
