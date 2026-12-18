@@ -18,6 +18,12 @@ import rename_feature
 
 
 class BumpReleaseTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        if not (ROOT / "cli-starters").is_dir():
+            raise unittest.SkipTest(
+                "template-only tests: cli-starters/ fixtures are removed by "
+                "initialization in destination repositories")
     def setUp(self):
         self.root = ROOT / (".bump-release-test-" + uuid.uuid4().hex)
         self.root.mkdir()

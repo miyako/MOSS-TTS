@@ -20,6 +20,12 @@ import release_source
 
 
 class ReleaseSourceTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        if not (ROOT / "cli-starters").is_dir():
+            raise unittest.SkipTest(
+                "template-only tests: cli-starters/ fixtures are removed by "
+                "initialization in destination repositories")
     repository = "owner/CaseTools"
     origin_url = "https://github.com/owner/CaseTools.git"
 

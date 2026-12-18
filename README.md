@@ -241,3 +241,25 @@ python3 scripts/package_component.py --root . --repository miyako/MOSS-TTS \
 CI (GitHub Actions) builds all native targets from the same revision, runs the
 CLI contract vectors, real 4D source and compiled host tests, and publishes
 `MOSS-TTS.zip` plus the three CLI asset zips on tagged releases.
+
+## Release pipeline and maintenance
+
+Releases are driven by three Actions workflows (`CI`, `Bump version`, `Build`),
+whose semantics are pinned by the bounded configuration in
+`workflow-contract.json` and validated offline with
+`python3 scripts/workflow_contract.py --root .` (pinned parser from
+`tooling/requirements-workflow.txt`).
+
+Component release tags are **prefix-free** SemVer — `0.1.0`, never `v0.1.0` —
+and must never be confused with 4D's host-aligned
+[Follow 4D version](https://blog.4d.com/follow-4d-version-a-smarter-way-to-manage-your-dependencies/)
+scheme, which uses LTS tags such as `20.2.3` and R-release tags such as
+`20R3.2` for host-version-aligned dependency resolution. Ordinary component
+versions like `0.1.0` do not activate Follow 4D compatibility.
+
+Apple signing and notarization credentials are user-owned; a maintainer sets
+the six repository secrets once per repository with
+`zsh scripts/set-release-secrets.sh OWNER/REPOSITORY`
+(see AGENTS.md, section *user-owned-credential-setup-and-reuse*). Windows
+Authenticode signing of the bundled CLI goes through the centrally authorized
+[4d-windows-signing](https://github.com/miyako/4d-windows-signing) workflow.
