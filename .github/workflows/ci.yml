@@ -85,6 +85,9 @@ jobs:
       - name: Native build and protocol smoke tests
         run: python scripts/build_cli.py --target "$CLI_TARGET" --language "$CLI_LANGUAGE"
         shell: bash
+      - name: Place the pinned ONNX Runtime library beside the executable
+        run: python scripts/ort_runtime.py place --target "$CLI_TARGET"
+        shell: bash
       - uses: actions/upload-artifact@v4
         with:
           name: cli-${{ matrix.target }}

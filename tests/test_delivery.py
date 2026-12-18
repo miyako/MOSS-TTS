@@ -163,9 +163,9 @@ class DeliveryTests(unittest.TestCase):
             self.config["language"] = language
             self.write_config()
             entries = ci_config.matrix(ci_config.load_config(self.root))["include"]
-            self.assertEqual([entry["target"] for entry in entries], list(ci_config.TARGETS))
+            self.assertEqual([entry["target"] for entry in entries], list(ci_config.CLI_TARGETS))
             self.assertEqual([entry["runner"] for entry in entries],
-                             ["macos-15-intel", "macos-26", "windows-2022"])
+                             ["macos-15-intel", "macos-26", "windows-2022", "windows-11-arm"])
             self.assertEqual({entry["language"] for entry in entries}, {language})
 
     def test_assembly_verifies_each_architecture_after_the_file(self):
@@ -180,8 +180,14 @@ class DeliveryTests(unittest.TestCase):
         (self.root / "assets").mkdir()
         for name in ("logo.png", "logo.svg"):
             shutil.copyfile(ROOT / "assets" / name, self.root / "assets" / name)
-        with patch.dict(os.environ, {}, clear=True), patch("build_provenance.commit", return_value=None), patch.object(ci_config.subprocess, "run") as run:
+        stub_ort = self.root / "stub-onnxruntime.dylib"
+        stub_ort.write_bytes(b"mock onnx runtime")
+        with patch.dict(os.environ, {}, clear=True), patch("build_provenance.commit", return_value=None), \
+                patch.object(ci_config.subprocess, "run") as run, \
+                patch("ort_runtime.verify", return_value=stub_ort) as ort_verify:
             destination = ci_config.assemble(self.root)
+        ort_verify.assert_any_call(self.root, "macos-arm64")
+        ort_verify.assert_any_call(self.root, "windows-x64")
         self.assertEqual(run.call_args_list, [
             unittest.mock.call(["lipo", "-create", str(inputs[0]), str(inputs[1]),
                                 "-output", str(self.mac)], check=True),
@@ -191,6 +197,8 @@ class DeliveryTests(unittest.TestCase):
         self.assertEqual(destination, self.mac.parent.parent)
         self.assertEqual(self.mac.stat().st_mode & 0o777, 0o755)
         self.assertEqual(self.windows.read_bytes(), inputs[2].read_bytes())
+        self.assertEqual((self.mac.parent / "libonnxruntime.1.23.2.dylib").read_bytes(), b"mock onnx runtime")
+        self.assertEqual((self.windows.parent / "onnxruntime.dll").read_bytes(), b"mock onnx runtime")
         for name in ("logo.png", "logo.svg"):
             self.assertEqual((destination.parent / name).read_bytes(), (ROOT / "assets" / name).read_bytes())
 

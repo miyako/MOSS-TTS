@@ -565,6 +565,13 @@ def sign_release(root=ROOT, env=None, *, require_apple_signing=False):
             signature(commands, dmg, secrets["NOTARYTOOL_TEAM_ID"], runtime=False)
             identifier = notarize(commands, dmg, secrets)
             signature(commands, dmg, secrets["NOTARYTOOL_TEAM_ID"], runtime=False)
+            from cli_release import asset_names, sign_staged_zip
+            staged_cli = (root / "build" / "cli-release"
+                          / asset_names(config["cli"])["macos-universal"])
+            if staged_cli.is_file() and not staged_cli.is_symlink():
+                # The staged standalone CLI assets are signed inside this same
+                # gated, secrets-bearing flow; evidence hashes are refreshed.
+                sign_staged_zip(root, commands, keychain.path, identity, secrets, scratch)
             final_zip = zip_from_mount(commands, dmg, scratch, staged, relative_paths, secrets, config)
             proof = {
                 "schema": 1, "version": config["version"], "sourceSHA": source_sha.lower(),

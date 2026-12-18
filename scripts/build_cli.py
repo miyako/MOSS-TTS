@@ -101,7 +101,7 @@ def build(root, target, language=None, cross=False):
     if any(path.is_symlink() for path in [output, *output.parents]):
         raise ValueError("CLI build output must not traverse symlinks")
     output.mkdir(parents=True, exist_ok=True)
-    executable = output / (config["cli"] + (".exe" if target == "windows-x64" else ""))
+    executable = output / (config["cli"] + (".exe" if target.startswith("windows-") else ""))
     executable.unlink(missing_ok=True)
     env = os.environ.copy()
     original_digest = source_digest(root)
@@ -112,13 +112,17 @@ def build(root, target, language=None, cross=False):
         require_toolchain("go")
         toolchain = subprocess.run(["go", "version"], check=True, capture_output=True, text=True).stdout.strip()
         env.update(CGO_ENABLED="0", GOTOOLCHAIN="local",
-                   GOOS="windows" if target == "windows-x64" else "darwin",
-                   GOARCH="arm64" if target == "macos-arm64" else "amd64")
+                   GOOS="windows" if target.startswith("windows-") else "darwin",
+                   GOARCH="arm64" if target in ("macos-arm64", "windows-arm64") else "amd64")
         commands = [["go", "build", "-trimpath", "-o", str(executable), "."]]
     elif selected == "rust":
         require_toolchain("rust")
         toolchain = subprocess.run(["rustc", "--version"], check=True, capture_output=True, text=True).stdout.strip()
         env.pop("CARGO_BUILD_TARGET", None)
+        if target.startswith("windows-"):
+            # Statically link the CRT: the only sidecar file beside the
+            # executable is the pinned ONNX Runtime shared library.
+            env["RUSTFLAGS"] = "-C target-feature=+crt-static"
         env["CARGO_TARGET_DIR"] = str(output / "cargo")
         commands = [["cargo", "build", "--release", "--locked"]]
     else:

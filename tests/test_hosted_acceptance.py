@@ -23,9 +23,9 @@ class HostedAcceptanceTests(unittest.TestCase):
         self.root = self.fixture.root
         self.tool = self.root / "tool4d"
         self.tool.write_bytes(b"synthetic tool identity")
-        for target in accept_hosted.TARGETS:
+        for target in accept_hosted.CLI_TARGETS:
             executable = self.root / "build" / target / (
-                "example-cli.exe" if target == "windows-x64" else "example-cli")
+                "example-cli.exe" if target.startswith("windows-") else "example-cli")
             executable.parent.mkdir()
             executable.write_bytes(test_delivery.synthetic_pe() if target == "windows-x64" else b"native slice")
             record(self.root, target, executable, True, "synthetic test compiler")
@@ -82,7 +82,7 @@ class HostedAcceptanceTests(unittest.TestCase):
         self.assertEqual(report["steps"]["native_intel_4d"]["status"], "not_run")
         self.assertEqual(report["steps"]["windows_4d"]["status"], "not_run")
         self.assertEqual(report["steps"]["signing"]["status"], "not_run")
-        for target in accept_hosted.TARGETS:
+        for target in accept_hosted.CLI_TARGETS:
             self.assertEqual(report["steps"]["cli_test_" + target]["status"], "passed")
         archive = self.root / report["artifact"]["path"]
         self.assertEqual(accept_hosted.sha256(archive), report["artifact"]["sha256"])

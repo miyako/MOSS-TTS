@@ -20,7 +20,11 @@ from initialize import validate as validate_initialization
 
 
 ROOT = Path(__file__).resolve().parents[1]
+# Component assembly consumes the three 4D-native targets; the standalone CLI
+# release additionally publishes a Windows ARM64 build that 4D itself does not
+# load (native Windows ARM64 is unsupported for the component runtime).
 TARGETS = ("macos-x64", "macos-arm64", "windows-x64")
+CLI_TARGETS = TARGETS + ("windows-arm64",)
 TOOL4D_DOWNLOAD_HOSTS = {"resources-download.4d.com", "builds2.4d.com"}
 SEMVER = r"(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-(?:0|[1-9]\d*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)(?:\.(?:0|[1-9]\d*|[0-9]*[A-Za-z-][0-9A-Za-z-]*))*)?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?"
 
@@ -83,10 +87,10 @@ def load_config(root=ROOT, *, initialized=False, repository=None, tag=None):
 def matrix(config):
     if not config["initialized"]:
         return {"include": []}
-    runners = ("macos-15-intel", "macos-26", "windows-2022")
+    runners = ("macos-15-intel", "macos-26", "windows-2022", "windows-11-arm")
     return {"include": [
         {"target": target, "runner": runner, "language": config["language"]}
-        for target, runner in zip(TARGETS, runners)
+        for target, runner in zip(CLI_TARGETS, runners)
     ]}
 
 
@@ -115,6 +119,13 @@ def assemble(root=ROOT):
     mac.chmod(0o755)
     shutil.copyfile(inputs[2], windows)
     windows.chmod(0o755)
+    # Ship the pinned ONNX Runtime library beside the bundled executables; the
+    # Rust CLI loads it dynamically at synthesis time.
+    from ort_runtime import verify as verify_ort
+    shutil.copyfile(verify_ort(root, "macos-arm64"), mac.parent / "libonnxruntime.1.23.2.dylib")
+    shutil.copyfile(verify_ort(root, "windows-x64"), windows.parent / "onnxruntime.dll")
+    (mac.parent / "libonnxruntime.1.23.2.dylib").chmod(0o755)
+    (windows.parent / "onnxruntime.dll").chmod(0o755)
     from generate_icons import generate as copy_icons
     copy_icons(root)  # logo.png/logo.svg from assets/ into the same Resources folder
     return destination

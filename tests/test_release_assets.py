@@ -51,6 +51,29 @@ class ReleaseAssetsTests(unittest.TestCase):
                     "source_sha256": release_assets.source_digest(self.root)}}
         self.report["steps"]["cli_test_windows-x64"]["details"]["binary_sha256"] = (
             release_assets.sha256(self.fixture.windows))
+        arm64 = self.root / "build" / "windows-arm64" / "example-cli.exe"
+        arm64.parent.mkdir(parents=True)
+        arm64.write_bytes(test_delivery.synthetic_pe())
+        self.report["steps"]["cli_test_windows-arm64"] = {
+            "status": "passed", "details": {
+                "target": "windows-arm64", "execution": "passed", "commit": self.revision,
+                "source_sha256": release_assets.source_digest(self.root),
+                "binary_sha256": release_assets.sha256(arm64)}}
+        # Staged standalone CLI release assets, published into dist/ by
+        # scripts/cli_release.py --publish-stage and bound in cli-release.json.
+        cli_names = ("example-cli-cli-macos-universal.zip", "example-cli-cli-windows-x64.zip",
+                     "example-cli-cli-windows-arm.zip")
+        self.cli_assets = []
+        for name in cli_names:
+            payload = self.root / "dist" / name
+            payload.write_bytes(b"staged standalone CLI archive: " + name.encode())
+            self.cli_assets.append({
+                "asset": "dist/" + name, "sha256": release_assets.sha256(payload),
+                "bytes": payload.stat().st_size})
+        (self.root / "build").mkdir(exist_ok=True)
+        (self.root / "build" / "cli-release.json").write_text(json.dumps({
+            "schema": 1, "cli": "example-cli", "version": self.fixture.config["version"],
+            "commit": self.revision, "assets": self.cli_assets}))
         self.report["artifact"] = self.report["assets"][0]
         self.save()
 
@@ -66,7 +89,9 @@ class ReleaseAssetsTests(unittest.TestCase):
         with patch.dict("os.environ", {}, clear=True):
             assets = self.verify()
         self.assertEqual([path.name for path in assets],
-                         ["example-component.zip", "example-component.acceptance.json"])
+                         ["example-component.zip", "example-cli-cli-macos-universal.zip",
+                          "example-cli-cli-windows-x64.zip", "example-cli-cli-windows-arm.zip",
+                          "example-component.acceptance.json"])
 
     def test_false_finished_wrong_commit_and_source_shaped_host_are_rejected(self):
         original = copy.deepcopy(self.report)
@@ -254,6 +279,29 @@ class ReleaseAssetsTests(unittest.TestCase):
             },
         }
         manifest["windows_signing"] = signing
+        # The ARM64 release asset carries its own central-signing proof.
+        arm64_signing = copy.deepcopy(signing)
+        arm64_signing.update({
+            "unsigned_artifact_id": "567890", "signed_artifact_id": "654321",
+            "unsigned_artifact_digest": "3" * 64, "signed_artifact_digest": "4" * 64,
+            "unsigned_binary_sha256": self.report["steps"]["cli_test_windows-arm64"]["details"]["binary_sha256"],
+            "binary_sha256": hashlib.sha256(b"signed arm64 executable").hexdigest()})
+        arm64_signing["unsigned_artifact_metadata"] = {
+            **arm64_signing["unsigned_artifact_metadata"], "id": "567890", "digest": "3" * 64,
+            "size_in_bytes": 300}
+        arm64_signing["signed_artifact_metadata"] = {
+            **arm64_signing["signed_artifact_metadata"], "id": "654321", "digest": "4" * 64,
+            "size_in_bytes": 400}
+        arm64_signing["evidence"] = {
+            **arm64_signing["evidence"],
+            "source": {**arm64_signing["evidence"]["source"],
+                       "artifact_id": "567890", "artifact_sha256": "3" * 64},
+            "files": [{**arm64_signing["evidence"]["files"][0],
+                       "original_sha256": arm64_signing["unsigned_binary_sha256"],
+                       "signed_sha256": arm64_signing["binary_sha256"]}]}
+        self.report["steps"]["cli_test_windows-arm64"]["details"]["binary_sha256"] = (
+            arm64_signing["binary_sha256"])
+        self.report["steps"]["cli_test_windows-arm64"]["details"]["windows_signing"] = arm64_signing
         self.report["windows_signing_required"] = True
         self.report["steps"]["windows_signing"] = {"status": "passed", "details": signing}
         (self.root / "release-policy.json").write_text(json.dumps({
@@ -265,7 +313,7 @@ class ReleaseAssetsTests(unittest.TestCase):
         self.report["artifact"] = self.report["assets"][0]
         self.save()
         with patch.dict("os.environ", {}, clear=True):
-            self.assertEqual(len(self.verify()), 2)
+            self.assertEqual(len(self.verify()), 5)
         signing["signed_artifact_metadata"]["digest"] = "0" * 64
         self.save()
         with self.assertRaisesRegex(ValueError, "artifact metadata"):
@@ -306,7 +354,7 @@ class ReleaseAssetsTests(unittest.TestCase):
 
     def test_signed_publication_requires_proof_and_separate_final_host(self):
         signing, proof = self.signed_assets()
-        self.assertEqual(len(self.verify(signed=True)), 4)
+        self.assertEqual(len(self.verify(signed=True)), 7)
         original = copy.deepcopy(proof)
         for section, field, value in (
                 ("notarization", "status", "Rejected"), ("notarization", "submissionUUID", "bad"),

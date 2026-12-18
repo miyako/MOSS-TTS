@@ -16,6 +16,15 @@ spec.loader.exec_module(runner)
 CONTRACT = json.loads((ROOT / "tests/host/contract.json").read_text(encoding="utf-8"))
 
 
+# Sample values for "matches" assertions: the fixture must produce complete
+# values that satisfy the contract regexes, not merely contain them.
+MATCH_SAMPLES = {
+    "/voices/stderr":
+        '{"error":{"code":"model_load_failed","details":{"file":"/x/browser_poc_manifest.json",'
+        '"source":""},"message":"failed to read model metadata file"},"protocol":1}\n',
+}
+
+
 def valid_status(compiled=False):
     status = {"success": True, "finished": True, "compiled": compiled,
               "cases": [{"ok": True, **copy.deepcopy(case)} for case in CONTRACT["feature"]["cases"]],
@@ -32,6 +41,8 @@ def valid_status(compiled=False):
             for token in tokens[:-1]:
                 destination = destination[int(token)] if isinstance(destination, list) else destination.setdefault(token, {})
             key = int(tokens[-1]) if isinstance(destination, list) else tokens[-1]
+            if "matches" in assertion:
+                destination[key] = MATCH_SAMPLES[assertion["path"]]
             if "equals" in assertion:
                 destination[key] = copy.deepcopy(assertion["equals"])
             if "length" in assertion:
@@ -176,7 +187,8 @@ class ContractTests(unittest.TestCase):
                 runner.validate_status(status, CONTRACT, False)
 
     def test_malformed_null_and_scalar_payloads_cannot_be_success_shaped(self):
-        for path in ("/protocolNull", *(f"/protocolScalars/{index}" for index in range(5))):
+        for path in (*(f"/protocolTypes/{index}" for index in range(2)),
+                     *(f"/protocolScalars/{index}" for index in range(5))):
             status = valid_status()
             runner._pointer(status, path)["ok"] = True
             with self.subTest(path=path), self.assertRaises(ValueError):

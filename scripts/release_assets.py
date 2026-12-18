@@ -9,7 +9,7 @@ import subprocess
 import zipfile
 
 from build_provenance import commit, sha256, source_digest
-from ci_config import ROOT, TARGETS, load_config
+from ci_config import CLI_TARGETS, ROOT, TARGETS, load_config
 from release_ref import create_tag as create_release_tag, verify as verify_tag
 from sign_release import release_policies, submission_uuid
 from test_4d import _read_json, validate_status
@@ -202,7 +202,7 @@ def verify_assets(root, repository, tag, revision, apple_signing=False):
         raise ValueError("both compiler targets and input/output provenance are required")
     source = source_digest(root)
     windows_manifest = None
-    for target in TARGETS:
+    for target in CLI_TARGETS:
         manifest = passed("cli_test_" + target)
         if (not isinstance(manifest, dict) or manifest.get("target") != target
                 or manifest.get("execution") != "passed" or manifest.get("commit") != revision
@@ -210,8 +210,30 @@ def verify_assets(root, repository, tag, revision, apple_signing=False):
             raise ValueError("native build evidence does not match the release source: " + target)
         if target == "windows-x64":
             windows_manifest = manifest
+        if target.startswith("windows-") and windows_policy and target != "windows-x64":
+            # Each Windows release asset carries its own central-signing proof.
+            if not isinstance(manifest.get("windows_signing"), dict):
+                raise ValueError("Windows signing policy requires central signed-artifact acceptance: " + target)
+            verify_windows_signing(manifest, config, repository, revision)
     name = config["repository"]
     expected = ["dist/" + name + ".zip"]
+    # Standalone CLI release assets produced by scripts/cli_release.py from the
+    # same revision; their hashes are bound in build/cli-release.json.
+    cli_evidence_path = root / "build" / "cli-release.json"
+    if not cli_evidence_path.is_file() or cli_evidence_path.is_symlink():
+        raise ValueError("CLI release evidence is required: build/cli-release.json")
+    cli_evidence = _read_json(cli_evidence_path)
+    from cli_release import asset_names
+    cli_expected = asset_names(config["cli"])
+    cli_expected_names = [cli_expected["macos-universal"], cli_expected["windows-x64"],
+                          cli_expected["windows-arm"]]
+    if (not isinstance(cli_evidence, dict) or cli_evidence.get("schema") != 1
+            or cli_evidence.get("commit") != revision
+            or cli_evidence.get("version") != config["version"]
+            or not isinstance(cli_evidence.get("assets"), list)
+            or [entry.get("asset") for entry in cli_evidence["assets"]]
+            != ["dist/" + asset for asset in cli_expected_names]):
+        raise ValueError("CLI release evidence does not match the release revision and asset names")
     if apple_signing:
         passed("signing")
         passed("signing_proof")
@@ -219,12 +241,21 @@ def verify_assets(root, repository, tag, revision, apple_signing=False):
         expected += ["dist/" + name + ".dmg", "dist/" + name + "-signing.json"]
     elif not isinstance(steps.get("signing"), dict) or steps["signing"].get("status") != "not_run":
         raise ValueError("unsigned publication must not conceal signing evidence")
+    # The acceptance report lists the component assets; the standalone CLI
+    # release assets arrive only through build/cli-release.json evidence.
+    component_expected = list(expected)
+    expected += ["dist/" + asset for asset in cli_expected_names]
     assets = report.get("assets")
-    if (not isinstance(assets, list) or len(assets) != len(expected)
+    if (not isinstance(assets, list) or len(assets) != len(component_expected)
             or not all(isinstance(asset, dict) for asset in assets)
-            or [asset.get("path") for asset in assets] != expected
+            or [asset.get("path") for asset in assets] != component_expected
             or report.get("artifact") != assets[0]):
         raise ValueError("acceptance evidence does not list the exact policy-required assets")
+    cli_assets = {entry["asset"]: entry for entry in cli_evidence["assets"]}
+    assets += [dict(cli_assets[asset_path], path=asset_path)
+               for asset_path in expected[len(component_expected):]]
+    if len(assets) != len(expected):
+        raise ValueError("CLI release evidence does not cover every release asset")
     paths = []
     for asset in assets:
         path = root / asset["path"]

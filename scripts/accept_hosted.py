@@ -9,7 +9,7 @@ import subprocess
 import sys
 
 from build_provenance import commit, sha256, verify
-from ci_config import ROOT, TARGETS, assemble, load_config, require_tool4d_host
+from ci_config import CLI_TARGETS, ROOT, assemble, load_config, require_tool4d_host
 from compile_component import compile_component
 from package_component import package, unpack_for_test, validate_compile
 from release_assets import verify_signing_proof, verify_windows_signing
@@ -30,7 +30,7 @@ def accept(root, repository, tool4d, tag=None, require_apple_signing=False):
         "result": "failed", "finished": False, "release_ready": False,
         "windows_signing_required": False,
         "steps": {name: {"status": "not_run", "reason": "not exercised"} for name in (
-            *("cli_test_" + target for target in TARGETS), "assembly", "source_host",
+            *("cli_test_" + target for target in CLI_TARGETS), "assembly", "source_host",
             "compile", "package", "unsigned_compiled_host", "compiled_host", "native_intel_4d", "windows_4d",
             "signing", "signing_proof", "windows_signing", "release_download")},
     }
@@ -61,9 +61,9 @@ def accept(root, repository, tool4d, tag=None, require_apple_signing=False):
         if not version.stdout.strip():
             raise ValueError("tool4d version is unverified")
         report["tool4d"] = {"version": version.stdout.strip(), "binary_sha256": sha256(tool)}
-        for target in TARGETS:
+        for target in CLI_TARGETS:
             executable = root / "build" / target / (config["cli"] + (
-                ".exe" if target == "windows-x64" else ""))
+                ".exe" if target.startswith("windows-") else ""))
             manifest = verify(root, target, executable)
             if manifest.get("execution") != "passed":
                 raise ValueError("hosted acceptance requires native CLI execution: " + target)

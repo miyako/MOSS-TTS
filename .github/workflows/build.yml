@@ -76,7 +76,7 @@ jobs:
         id: snapshot
         env:
           RELEASE_SHA: ${{ needs.preflight.outputs.source_sha }}
-        run: python scripts/windows_signing.py snapshot
+        run: python scripts/windows_signing.py snapshot --target windows-x64
       - uses: actions/upload-artifact@v4
         id: unsigned
         with:
@@ -137,11 +137,11 @@ jobs:
           path: build/central-signed
       - name: Validate unsigned Windows artifact remains unchanged
         if: needs.preflight.outputs.windows_signing == 'false'
-        run: python scripts/windows_signing.py finalize
+        run: python scripts/windows_signing.py finalize --target windows-x64
       - name: Verify central evidence, signature and signed CLI vectors
         if: needs.preflight.outputs.windows_signing == 'true'
         run: >-
-          python scripts/windows_signing.py finalize
+          python scripts/windows_signing.py finalize --target windows-x64
           --signed-artifact build/central-signed
       - uses: actions/upload-artifact@v4
         id: windows_release
@@ -151,8 +151,104 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  windows_stage_arm64:
+    needs: [preflight, native]
+    runs-on: windows-11-arm
+    outputs:
+      artifact_id: ${{ steps.unsigned.outputs.artifact-id }}
+      artifact_digest: ${{ steps.unsigned.outputs.artifact-digest }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.preflight.outputs.source_sha }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          name: cli-windows-arm64
+          path: build/windows-arm64
+      - name: Verify native Windows ARM64 build and stage its executable
+        id: snapshot
+        env:
+          RELEASE_SHA: ${{ needs.preflight.outputs.source_sha }}
+        run: python scripts/windows_signing.py snapshot --target windows-arm64
+      - uses: actions/upload-artifact@v4
+        id: unsigned
+        with:
+          name: windows-unsigned-arm64-${{ github.run_id }}-${{ github.run_attempt }}
+          path: build/windows-unsigned-arm64/${{ steps.snapshot.outputs.cli }}.exe
+          if-no-files-found: error
+          retention-days: 1
+
+  windows_sign_arm64:
+    needs: [preflight, windows_stage_arm64]
+    if: needs.preflight.outputs.windows_signing == 'true'
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+    uses: miyako/4d-windows-signing/.github/workflows/sign-windows.yml@64b109de5473650452815bffe045dc2006abfaf4
+    with:
+      unsigned-artifact-id: ${{ needs.windows_stage_arm64.outputs.artifact_id }}
+      unsigned-artifact-digest: ${{ needs.windows_stage_arm64.outputs.artifact_digest }}
+
+  windows_verify_arm64:
+    needs: [preflight, native, windows_stage_arm64, windows_sign_arm64]
+    if: >-
+      always() &&
+      needs.windows_stage_arm64.result == 'success' &&
+      ((needs.preflight.outputs.windows_signing == 'true' && needs.windows_sign_arm64.result == 'success') ||
+      (needs.preflight.outputs.windows_signing == 'false' && needs.windows_sign_arm64.result == 'skipped'))
+    runs-on: windows-11-arm
+    permissions:
+      contents: read
+      actions: read
+    env:
+      RELEASE_SHA: ${{ needs.preflight.outputs.source_sha }}
+      WINDOWS_SIGNING: ${{ needs.preflight.outputs.windows_signing }}
+      INPUT_UNSIGNED_ARTIFACT_ID: ${{ needs.windows_stage_arm64.outputs.artifact_id }}
+      INPUT_UNSIGNED_ARTIFACT_DIGEST: ${{ needs.windows_stage_arm64.outputs.artifact_digest }}
+      SIGNED_ARTIFACT_ID: ${{ needs.windows_sign_arm64.outputs.signed-artifact-id }}
+      SIGNED_ARTIFACT_DIGEST: ${{ needs.windows_sign_arm64.outputs.signed-artifact-digest }}
+      GITHUB_REPOSITORY_ID: ${{ github.repository_id }}
+      GITHUB_REPOSITORY_OWNER_ID: ${{ github.repository_owner_id }}
+      GITHUB_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.preflight.outputs.source_sha }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          name: cli-windows-arm64
+          path: build/windows-arm64
+      - name: Download exact central signing output
+        if: needs.preflight.outputs.windows_signing == 'true'
+        uses: actions/download-artifact@v4
+        with:
+          artifact-ids: ${{ needs.windows_sign_arm64.outputs.signed-artifact-id }}
+          path: build/central-signed
+      - name: Validate unsigned Windows ARM64 artifact remains unchanged
+        if: needs.preflight.outputs.windows_signing == 'false'
+        run: python scripts/windows_signing.py finalize --target windows-arm64
+      - name: Verify central evidence, signature and signed ARM64 CLI vectors
+        if: needs.preflight.outputs.windows_signing == 'true'
+        run: >-
+          python scripts/windows_signing.py finalize --target windows-arm64
+          --signed-artifact build/central-signed
+      - uses: actions/upload-artifact@v4
+        id: windows_release
+        with:
+          name: cli-windows-arm64-release
+          path: build/windows-arm64/*
+          if-no-files-found: error
+          retention-days: 7
+
   compile:
-    needs: [preflight, native, windows_verify]
+    needs: [preflight, native, windows_verify, windows_verify_arm64]
     runs-on: macos-26
     env:
       FOURD_ENABLED: ${{ vars.FOURD_ENABLED }}
@@ -180,8 +276,14 @@ jobs:
         with:
           name: cli-windows-release
           path: build/windows-x64
+      - uses: actions/download-artifact@v4
+        with:
+          name: cli-windows-arm64-release
+          path: build/windows-arm64
       - name: Download SHA-256-verified tool4D
         run: python scripts/ci_config.py download-tool4d
+      - name: Stage the standalone CLI release assets from the same revision
+        run: python scripts/cli_release.py
       - name: Build and accept unsigned component without Apple secrets
         if: needs.preflight.outputs.apple_signing == 'false'
         run: >-
@@ -201,6 +303,8 @@ jobs:
           python scripts/accept_hosted.py --repository "$GITHUB_REPOSITORY"
           --tool4d .tools/tool4d.app/Contents/MacOS/tool4d --tag "$RELEASE_TAG"
           --require-apple-signing
+      - name: Publish the staged CLI release assets into dist/
+        run: python scripts/cli_release.py --publish-stage
       - uses: actions/upload-artifact@v4
         with:
           name: compiled-release
@@ -209,6 +313,7 @@ jobs:
             dist/*.dmg
             dist/*-signing.json
             dist/*.acceptance.json
+            build/cli-release.json
           if-no-files-found: error
           retention-days: 7
       - name: Retain source, compiler and final-host diagnostics even on failure
@@ -243,6 +348,8 @@ jobs:
         with:
           name: compiled-release
           path: dist
+      - name: Restore the CLI release evidence beside the build outputs
+        run: mkdir -p build && mv dist/cli-release.json build/cli-release.json
       - name: Create the tag and release only after final asset validation
         env:
           GH_TOKEN: ${{ github.token }}
