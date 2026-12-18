@@ -121,6 +121,12 @@ jobs:
         with:
           name: cli-windows-x64
           path: build/windows-x64
+      # Hosted acceptance verifies every configured native target, including the
+      # Windows ARM64 CLI that is published alongside the component.
+      - uses: actions/download-artifact@v4
+        with:
+          name: cli-windows-arm64
+          path: build/windows-arm64
       - name: Assemble universal macOS and x64 Windows resources
         id: assemble
         run: python scripts/ci_config.py assemble
