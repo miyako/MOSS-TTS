@@ -305,7 +305,7 @@ def validate(root=ROOT):
             "unsigned_prefix": "windows-unsigned-arm64",
             "release_artifact": "cli-windows-arm64-release"},
     }
-    signer_sha = "64b109de5473650452815bffe045dc2006abfaf4"
+    signer_sha = "bf8973a35eed944ca9731df4d2006c0a04124b10"
     for target, flow in windows_flows.items():
         stage = build["jobs"][flow["stage"]]
         require(stage.get("runs-on") == flow["runner"]
