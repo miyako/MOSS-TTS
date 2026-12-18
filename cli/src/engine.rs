@@ -338,8 +338,8 @@ impl Engine {
 
     /// Load from the default model cache layout.
     pub fn load_from_cache(cache_folder: &Path, threads: usize) -> Result<Engine, Error> {
-        let tts_dir = cache_folder.join(models::TTS_MODEL.repository);
-        let codec_dir = cache_folder.join(models::CODEC_MODEL.repository);
+        let tts_dir = models::repo_dir(&cache_folder, models::TTS_MODEL.repository);
+        let codec_dir = models::repo_dir(&cache_folder, models::CODEC_MODEL.repository);
         let state = models::cache_state(cache_folder, &models::TTS_MODEL);
         if !state.complete {
             return Err(Error::new(Code::ModelNotCached, "TTS model is not fully cached")

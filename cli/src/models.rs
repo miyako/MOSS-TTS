@@ -127,7 +127,7 @@ pub fn cache_state(folder: &Path, record: &ModelRecord) -> CacheState {
     let mut missing = Vec::new();
     let mut corrupt = Vec::new();
     for file in record.files {
-        let path = folder.join(record.repository).join(file.path);
+        let path = model_dir(folder, record).join(file.path);
         match std::fs::metadata(&path) {
             Ok(metadata) if metadata.is_file() && metadata.len() == file.size => {}
             Ok(_) => corrupt.push(file.path.to_string()),
@@ -137,8 +137,18 @@ pub fn cache_state(folder: &Path, record: &ModelRecord) -> CacheState {
     CacheState { complete: missing.is_empty() && corrupt.is_empty(), missing, corrupt }
 }
 
+/// Join an `owner/repo` repository identifier as separate path components so
+/// Windows paths use native separators consistently (POSIX is unchanged).
+pub fn repo_dir(folder: &Path, repository: &str) -> PathBuf {
+    let mut path = folder.to_path_buf();
+    for component in repository.split('/') {
+        path.push(component);
+    }
+    path
+}
+
 fn model_dir(folder: &Path, record: &ModelRecord) -> PathBuf {
-    folder.join(record.repository)
+    repo_dir(folder, record.repository)
 }
 
 fn sha256_file(path: &Path) -> Result<String, Error> {

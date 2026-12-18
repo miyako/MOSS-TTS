@@ -249,7 +249,7 @@ fn command_synthesize(args: &SynthesizeArgs) -> Result<String, Error> {
     let threads = validated.threads.clamp(0, i32::MAX as i64) as usize;
 
     let mut engine = Engine::load_from_cache(&cache_folder, threads)?;
-    let tts_dir = cache_folder.join(models::TTS_MODEL.repository);
+    let tts_dir = models::repo_dir(&cache_folder, models::TTS_MODEL.repository);
     let tokenizer_bytes = std::fs::read(tts_dir.join("tokenizer.model")).map_err(|source| {
         Error::new(Code::ModelNotCached, "failed to read tokenizer.model")
             .with_details(serde_json::json!({ "source": source.to_string() }))
@@ -454,7 +454,7 @@ fn load_enrolled_voice(cache_folder: &Path, name: &str) -> Result<Option<Vec<Vec
 
 fn command_voices(cache_folder: Option<PathBuf>) -> Result<String, Error> {
     let cache_folder = models::cache_folder(cache_folder)?;
-    let tts_dir = cache_folder.join(models::TTS_MODEL.repository);
+    let tts_dir = models::repo_dir(&cache_folder, models::TTS_MODEL.repository);
     let manifest: engine::Manifest = engine::read_json(&tts_dir.join("browser_poc_manifest.json"))?;
     let builtin: Vec<serde_json::Value> = manifest
         .builtin_voices
