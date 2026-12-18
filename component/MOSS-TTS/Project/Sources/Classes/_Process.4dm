@@ -34,9 +34,9 @@ Function quote($argument : Text)->$quoted : Text
 	End for
 	$quoted+="\""
 
-Function execute($file : 4D.File; $arguments : Collection)->$result : Object
+Function execute($file : 4D.File; $arguments : Collection; $timeout : Integer)->$result : Object
 	var $command; $argument : Text
-	var $value : Variant
+	var $value; $timeoutSeconds : Variant
 	var $options : Object
 	var $previous : Text
 	var $launchErrors : Collection
@@ -71,7 +71,15 @@ Function execute($file : 4D.File; $arguments : Collection)->$result : Object
 		End if
 		$command+=" "+This.quote($argument)
 	End for each
-	$options:=New object("dataType"; "text"; "encoding"; "UTF-8"; "hideWindow"; True; "timeout"; 30; "currentDirectory"; $file.parent)
+	$timeoutSeconds:=30
+	If (Count parameters>2)
+		If (Value type($timeout)=Is real)
+			If (($timeout>=1) & ($timeout<=3600))
+				$timeoutSeconds:=$timeout
+			End if
+		End if
+	End if
+	$options:=New object("dataType"; "text"; "encoding"; "UTF-8"; "hideWindow"; True; "timeout"; $timeoutSeconds; "currentDirectory"; $file.parent)
 	$previous:=Method called on error(ek local)
 	CLI_LastErrors:=Null
 	ON ERR CALL("_CaptureError"; ek local)

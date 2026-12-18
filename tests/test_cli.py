@@ -147,6 +147,15 @@ class ContractTests:
             b"",
         )
 
+    def test_version_literal(self):
+        # Bump version rewrites this literal version response surface.
+        self.assert_result(
+            ["--version"], 0,
+            b'{"backend":"onnxruntime","execution_provider":"cpu",'
+            b'"protocol":1,"version":"0.1.0"}\n',
+            b"",
+        )
+
     def test_version_subcommand(self):
         self.assert_result(
             ["version"], 0,

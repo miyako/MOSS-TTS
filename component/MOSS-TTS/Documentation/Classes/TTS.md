@@ -1,6 +1,6 @@
 # TTS
 
-`cs.Moss.TTS.new({target : Text})` creates the example feature API.
+`cs.Moss.TTS.new({target : Text})` creates the MOSS-TTS feature API.
 The namespace is configured independently of the repository/component name.
 Within the component, the class is `cs.TTS`.
 
@@ -10,25 +10,58 @@ values produce `unsupported_architecture`; no processor-name heuristic is used.
 
 | Method | Result |
 | --- | --- |
-| `greet(name : Text) : Object` | Versioned greeting JSON decoded into `result.value` |
-| `version() : Object` | Versioned CLI version JSON decoded into `result.value` |
+| `version() : Object` | CLI version response decoded into `result.value` |
+| `models(cacheFolder : Text) : Object` | Model catalog with cache state in `result.value.models` |
+| `voices(cacheFolder : Text) : Object` | Built-in and enrolled voices in `result.value` |
+| `doctor(cacheFolder : Text) : Object` | Runtime/model diagnostics in `result.value` |
+| `synthesize(options : Object) : Object` | Synthesizes `options.text` to `options.outputFile`; response in `result.value` |
 
-Both are synchronous, close stdin and enforce a 30-second process timeout.
-Success is `{ok:true, stdout:Text, stderr:Text, exitCode:0, value:Object}`.
-For `greet`, `value` has `{protocol:1,message:"Hello, NAME!"}`; for `version`,
-`{protocol:1,version:"0.1.0"}`. Empty names fail with `cli_error`, exitCode 2
-and JSON diagnostics on stderr. Name Unicode, spaces, quotes, backslashes,
-newlines and shell metacharacters are literal data, never shell instructions.
+All methods are synchronous and enforce a finite process timeout: 30–60 s for
+queries and `options.timeout` seconds (1–3600, default 300) for synthesis.
+Success is `{ok:true, stdout:Text, stderr:Text, exitCode:0, value:Object}`;
+for `version`, `value` is
+`{"backend":"onnxruntime","execution_provider":"cpu","protocol":1,"version":"0.1.0"}`.
+Failures have `ok:false` and `error:{code,message{,details}}`; when the CLI
+writes a protocol error object to stderr, its `code`/`message`/`details` are
+adopted so 4D callers can branch on stable codes such as `model_not_cached`,
+`voice_not_found`, `empty_text` or `protocol_mismatch`. Prelaunch failures
+have no `exitCode`.
 
-Failures have `ok:false` and `error:{code,message{,details}}`. Process results
-retain stdout/stderr/exitCode when available; prelaunch failures have no exitCode.
-Codes: `missing_executable`, `unsupported_platform`, `unsupported_architecture`,
-`invalid_argument`, `launch_failed`, `process_error`, `process_terminated`,
-`cli_error`, `invalid_protocol`. Invalid JSON/required field/version is not success.
+`synthesize` options (an Object; unknown keys are ignored; 4D-side validation
+returns `invalid_argument` before any process starts):
+
+| Key | Type | Meaning |
+| --- | --- | --- |
+| `text` | Text (required) | Text to speak; empty/whitespace-only is rejected |
+| `outputFile` | Text (required) | Destination WAV path (48 kHz stereo PCM16) |
+| `voice` | Text | Built-in voice name (e.g. `Junhao`) or enrolled profile name |
+| `promptAudio` | Text | Reference WAV for voice cloning (mutually exclusive with `voice`) |
+| `promptText` | Text | Transcript of the reference audio |
+| `language` | Text | Language hint from the CLI's verified allow-list |
+| `seed` | Real | Sampling seed; omit for the model default (1234) |
+| `sampleMode` | Text | `"fixed"`, `"full"` or `"greedy"` |
+| `normalizeText` | Boolean | Robust text normalization (default `true`) |
+| `maxNewFrames` | Integer | 1–3750 frame budget |
+| `chunkTokenBudget` | Integer | 1–375 tokens per chunk |
+| `threads` | Integer | ONNX Runtime thread count (0 = automatic) |
+| `mono` | Boolean | Write mono WAV (default stereo) |
+| `overwrite` | Boolean | Allow replacing an existing output file |
+| `cacheFolder` | Text | Model cache folder (defaults to the platform cache) |
+| `requestFolder` | Text | Folder for the temporary request file (defaults to the system temporary folder) |
+| `timeout` | Integer | Process timeout seconds for this synthesis |
+
+Synthesis success `value`:
+`{protocol:1, request_id, status:"completed", text_chunks, frames,
+audio:{file, sample_rate, channels, samples, duration_seconds}}`.
+
+The request is written as a temporary JSON file (named
+`moss-tts-request-<uuid>.json`) and deleted after the run; text, voice names
+and file paths are passed as JSON data, never shell words.
+
+Unexpected system errors are captured narrowly with diagnostic details.
 The protocol version must be numeric before comparison with version 1; Boolean
 and Null versions are rejected without a 4D type-comparison error. Top-level
 Boolean, Null, numeric and Collection payloads are rejected before field access.
-Unexpected system errors are captured narrowly with diagnostic details.
 
 ```4d
 var $tool : cs.Moss.TTS
@@ -38,14 +71,20 @@ If (Is Windows)
   $target:="Windows-x64"
 End if
 $tool:=cs.Moss.TTS.new($target)
-$result:=$tool.greet("4D")
+
+var $result : Object
+$result:=$tool.version()  // {ok:true, value:{protocol:1, version:"0.1.0", ...}}
+
+var $options : Object
+$options:=New object("text"; "Hello from 4D."; "outputFile"; "/tmp/hello.wav"; "voice"; "Junhao")
+$result:=$tool.synthesize($options)
 If ($result.ok)
-  ALERT($result.value.message)
+  ALERT("Synthesized "+String($result.value.audio.duration_seconds)+" s of audio")
 Else
   ALERT($result.error.code+": "+$result.error.message)
 End if
 ```
 
-Replace this class, example CLI and host assertions with your requested feature.
-`_decode` and `_cli` are implementation details; underscore names are not an
-access-control boundary in 4D.
+The bundled CLI and both MOSS-TTS-Nano ONNX model halves are downloaded and
+pinned by `moss-tts download-model`; synthesis without a complete cache fails
+with `model_not_cached` and lists the missing files.

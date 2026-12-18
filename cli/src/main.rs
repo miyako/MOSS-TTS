@@ -21,6 +21,10 @@ use clap::{Parser, Subcommand};
 use error::{Code, Error};
 use protocol::ValidatedRequest;
 
+/// Component/CLI version, sourced from the Cargo package manifest so that
+/// Bump version only has to synchronize Cargo.toml/Cargo.lock metadata.
+const COMPONENT_VERSION: &str = env!("CARGO_PKG_VERSION");
+
 #[derive(Parser)]
 #[command(
     name = "moss-tts",
@@ -133,7 +137,7 @@ fn read_request_source(path: &Option<String>) -> Result<Vec<u8>, Error> {
 fn command_version() -> Result<String, Error> {
     Ok(serde_json::json!({
         "protocol": 1,
-        "version": protocol::VERSION,
+        "version": COMPONENT_VERSION,
         "backend": "onnxruntime",
         "execution_provider": "cpu",
     })
