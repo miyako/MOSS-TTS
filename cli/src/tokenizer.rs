@@ -733,9 +733,12 @@ impl Tokenizer {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::path::Path;
 
     fn tokenizer() -> Tokenizer {
-        let bytes = std::fs::read("/tmp/moss-assets/tokenizer.model").expect("tokenizer model present");
+        // Committed fixture; resolved relative to the crate for any host OS.
+        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("test-assets/tokenizer.model");
+        let bytes = std::fs::read(&path).expect("tokenizer model present");
         Tokenizer::load(&bytes).expect("tokenizer loads")
     }
 
