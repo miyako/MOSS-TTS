@@ -40,13 +40,13 @@ The component's class namespace is `Moss` — your code writes `cs.Moss.TTS`.
 
 ## Download the models once
 
-The models are **not** bundled (about 746 MB). Download them once per machine
-into the CLI's cache folder:
+The models are **not** bundled (about 763 MB for both halves). Download them
+once per machine into the CLI's cache folder:
 
 ```sh
-moss-tts download-model
-moss-tts status        # verifies the cache
-moss-tts doctor        # validates runtime, models, normalizer and voices
+moss-tts download-model   # downloads and hash-verifies both model pairs
+moss-tts models --json    # reports cached files and any corrupt ones
+moss-tts doctor --json    # validates runtime, models, normalizer and voices
 ```
 
 (`moss-tts` is the standalone CLI from the release assets, or the component's
