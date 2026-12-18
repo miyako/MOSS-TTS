@@ -227,7 +227,7 @@ class ReleaseAssetsTests(unittest.TestCase):
         signing = {
             "service_workflow_ref": (
                 "miyako/4d-windows-signing/.github/workflows/sign-windows.yml"
-                "@bf8973a35eed944ca9731df4d2006c0a04124b10"),
+                "@95922c6b2a12b74c4109e05c4c34845c393e4579"),
             "policy_ref": "miyako/4d-windows-signing@refs/heads/main",
             "policy_sha": "b" * 40,
             "unsigned_artifact_id": "345678",
@@ -255,7 +255,7 @@ class ReleaseAssetsTests(unittest.TestCase):
                     "workflow_ref": "owner/example-component/.github/workflows/build.yml@refs/heads/main",
                     "service_workflow_ref": (
                         "miyako/4d-windows-signing/.github/workflows/sign-windows.yml"
-                        "@bf8973a35eed944ca9731df4d2006c0a04124b10"),
+                        "@95922c6b2a12b74c4109e05c4c34845c393e4579"),
                     "ref": "refs/heads/main",
                     "event": "workflow_dispatch",
                     "commit": self.revision,

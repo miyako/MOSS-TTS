@@ -133,6 +133,19 @@ def digest(value, label):
     return match.group(1).lower()
 
 
+def signed_suffix():
+    """Architecture slug appended to the central signer's artifact name.
+
+    The central workflow uploads ``windows-signed-<run>-<attempt>``; two
+    signings in the same run would collide by name, so this repository asks for
+    a distinct suffix per target and requires it back on the artifact.
+    """
+    suffix = os.environ.get("SIGNED_ARTIFACT_SUFFIX", "")
+    if suffix and not re.fullmatch(r"[a-z0-9](?:[a-z0-9-]{0,14}[a-z0-9])?", suffix):
+        raise ValueError("SIGNED_ARTIFACT_SUFFIX must be a lowercase slug")
+    return suffix
+
+
 def verify_artifact_metadata(artifact_id, expected_digest, label):
     repository = os.environ.get("GITHUB_REPOSITORY", "")
     token = os.environ.get("GITHUB_TOKEN", "")
@@ -161,6 +174,10 @@ def verify_artifact_metadata(artifact_id, expected_digest, label):
         raise ValueError("GitHub " + label + " artifact metadata could not be verified") from None
     run = metadata.get("workflow_run") if isinstance(metadata, dict) else None
     expected_name = "windows-" + label + "-" + run_id + "-" + attempt
+    if label.startswith("signed"):
+        suffix = signed_suffix()
+        if suffix:
+            expected_name += "-" + suffix
     if (not isinstance(run, dict)
             or str(metadata.get("id")) != artifact_id
             or metadata.get("name") != expected_name
@@ -191,7 +208,8 @@ def verify_central_artifact(root, config, binary, manifest, signed_dir, machine=
     # through that one canonical wrapper instead of trusting a caller-chosen path.
     entries = sorted(signed_dir.iterdir())
     if (len(entries) == 1 and entries[0].is_dir() and not entries[0].is_symlink()
-            and re.fullmatch(r"windows-signed-[0-9]+-[0-9]+", entries[0].name)):
+            and re.fullmatch(r"windows-signed-[0-9]+-[0-9]+(?:-[a-z0-9](?:[a-z0-9-]{0,14}[a-z0-9])?)?",
+                            entries[0].name)):
         signed_dir = entries[0]
     expected_names = {"evidence.json", "original/" + binary.name, "signed/" + binary.name}
     actual_names = {
@@ -213,7 +231,7 @@ def verify_central_artifact(root, config, binary, manifest, signed_dir, machine=
     source = evidence.get("source") if isinstance(evidence, dict) else None
     expected_service = (
         "miyako/4d-windows-signing/.github/workflows/sign-windows.yml"
-        "@bf8973a35eed944ca9731df4d2006c0a04124b10"
+        "@95922c6b2a12b74c4109e05c4c34845c393e4579"
     )
     repository = os.environ.get("GITHUB_REPOSITORY", "")
     revision = os.environ.get("RELEASE_SHA", "")

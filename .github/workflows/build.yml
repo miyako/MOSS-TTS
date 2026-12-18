@@ -92,10 +92,11 @@ jobs:
       contents: read
       actions: read
       id-token: write
-    uses: miyako/4d-windows-signing/.github/workflows/sign-windows.yml@bf8973a35eed944ca9731df4d2006c0a04124b10
+    uses: miyako/4d-windows-signing/.github/workflows/sign-windows.yml@95922c6b2a12b74c4109e05c4c34845c393e4579
     with:
       unsigned-artifact-id: ${{ needs.windows_stage.outputs.artifact_id }}
       unsigned-artifact-digest: ${{ needs.windows_stage.outputs.artifact_digest }}
+      artifact-suffix: x64
 
   windows_verify:
     needs: [preflight, native, windows_stage, windows_sign]
@@ -115,6 +116,7 @@ jobs:
       INPUT_UNSIGNED_ARTIFACT_DIGEST: ${{ needs.windows_stage.outputs.artifact_digest }}
       SIGNED_ARTIFACT_ID: ${{ needs.windows_sign.outputs.signed-artifact-id }}
       SIGNED_ARTIFACT_DIGEST: ${{ needs.windows_sign.outputs.signed-artifact-digest }}
+      SIGNED_ARTIFACT_SUFFIX: x64
       GITHUB_REPOSITORY_ID: ${{ github.repository_id }}
       GITHUB_REPOSITORY_OWNER_ID: ${{ github.repository_owner_id }}
       GITHUB_TOKEN: ${{ github.token }}
@@ -188,10 +190,11 @@ jobs:
       contents: read
       actions: read
       id-token: write
-    uses: miyako/4d-windows-signing/.github/workflows/sign-windows.yml@bf8973a35eed944ca9731df4d2006c0a04124b10
+    uses: miyako/4d-windows-signing/.github/workflows/sign-windows.yml@95922c6b2a12b74c4109e05c4c34845c393e4579
     with:
       unsigned-artifact-id: ${{ needs.windows_stage_arm64.outputs.artifact_id }}
       unsigned-artifact-digest: ${{ needs.windows_stage_arm64.outputs.artifact_digest }}
+      artifact-suffix: arm64
 
   windows_verify_arm64:
     needs: [preflight, native, windows_stage_arm64, windows_sign_arm64]
@@ -211,6 +214,7 @@ jobs:
       INPUT_UNSIGNED_ARTIFACT_DIGEST: ${{ needs.windows_stage_arm64.outputs.artifact_digest }}
       SIGNED_ARTIFACT_ID: ${{ needs.windows_sign_arm64.outputs.signed-artifact-id }}
       SIGNED_ARTIFACT_DIGEST: ${{ needs.windows_sign_arm64.outputs.signed-artifact-digest }}
+      SIGNED_ARTIFACT_SUFFIX: arm64
       GITHUB_REPOSITORY_ID: ${{ github.repository_id }}
       GITHUB_REPOSITORY_OWNER_ID: ${{ github.repository_owner_id }}
       GITHUB_TOKEN: ${{ github.token }}

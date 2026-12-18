@@ -8,6 +8,7 @@ import shutil
 import struct
 import sys
 import unittest
+import unittest.mock
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -109,7 +110,7 @@ class WindowsSigningTests(unittest.TestCase):
             "workflow_ref": "owner/example-component/.github/workflows/build.yml@refs/heads/main",
             "service_workflow_ref": (
                 "miyako/4d-windows-signing/.github/workflows/sign-windows.yml"
-                "@bf8973a35eed944ca9731df4d2006c0a04124b10"),
+                "@95922c6b2a12b74c4109e05c4c34845c393e4579"),
             "ref": "refs/heads/main",
             "event": "workflow_dispatch",
             "commit": self.revision,
@@ -155,6 +156,38 @@ class WindowsSigningTests(unittest.TestCase):
         self.assertEqual(manifest["windows_signing"]["signed_artifact_id"], "456789")
         self.assertEqual(manifest["windows_signing"]["signed_artifact_metadata"]["size_in_bytes"], 200)
         self.assertEqual(manifest["binary_sha256"], self.sha256(signed))
+
+    def test_signed_artifact_name_carries_the_declared_suffix(self):
+        digest = "2" * 64
+
+        def metadata(name):
+            body = {
+                "id": 456789, "name": name, "expired": False, "digest": "sha256:" + digest,
+                "size_in_bytes": 200,
+                "workflow_run": {"id": 789012, "repository_id": 123456,
+                                 "head_sha": self.revision},
+            }
+            response = io.BytesIO(json.dumps(body).encode())
+            opener = unittest.mock.MagicMock()
+            opener.__enter__ = unittest.mock.MagicMock(return_value=response)
+            opener.__exit__ = unittest.mock.MagicMock(return_value=False)
+            return opener
+
+        with patch.object(windows_signing.urllib.request, "urlopen",
+                          side_effect=lambda *args, **kwargs:
+                          metadata("windows-signed-789012-2-arm64")):
+            with patch.dict(os.environ, {"SIGNED_ARTIFACT_SUFFIX": "arm64"}):
+                verified = VERIFY_ARTIFACT_METADATA("456789", digest, "signed")
+            self.assertEqual(verified["name"], "windows-signed-789012-2-arm64")
+        with patch.object(windows_signing.urllib.request, "urlopen",
+                          side_effect=lambda *args, **kwargs:
+                          metadata("windows-signed-789012-2")):
+            with patch.dict(os.environ, {"SIGNED_ARTIFACT_SUFFIX": "arm64"}):
+                with self.assertRaisesRegex(ValueError, "does not match the release run"):
+                    VERIFY_ARTIFACT_METADATA("456789", digest, "signed")
+            with patch.dict(os.environ, {"SIGNED_ARTIFACT_SUFFIX": "Arm64"}):
+                with self.assertRaisesRegex(ValueError, "lowercase slug"):
+                    VERIFY_ARTIFACT_METADATA("456789", digest, "signed")
 
     def test_single_downloaded_artifact_wrapper_is_accepted(self):
         _, signed = self.central_artifact()

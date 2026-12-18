@@ -87,7 +87,7 @@ or packaging; do not turn an SDK requirement into a component resource.
    Windows CLI signing is a separate opt-in:
    `release-policy.json.windows_authenticode_versions` defaults to empty and
    delegates the bundled Windows `.exe` to the central workflow pinned at
-   `miyako/4d-windows-signing/.github/workflows/sign-windows.yml@bf8973a35eed944ca9731df4d2006c0a04124b10`.
+   `miyako/4d-windows-signing/.github/workflows/sign-windows.yml@95922c6b2a12b74c4109e05c4c34845c393e4579`.
    It uses no per-repository Azure secrets; central authorization must enroll
    the repository first. This template is not enrolled (central policy
    currently authorizes Shadow only); it does not sign `.4DX` plug-ins or

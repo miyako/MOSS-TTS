@@ -297,15 +297,16 @@ def validate(root=ROOT):
         "windows-x64": {
             "stage": "windows_stage", "sign": "windows_sign", "verify": "windows_verify",
             "runner": "windows-2022", "artifact": "cli-windows-x64", "build_dir": "build/windows-x64",
-            "unsigned_prefix": "windows-unsigned", "release_artifact": "cli-windows-release"},
+            "unsigned_prefix": "windows-unsigned", "release_artifact": "cli-windows-release",
+            "suffix": "x64"},
         "windows-arm64": {
             "stage": "windows_stage_arm64", "sign": "windows_sign_arm64",
             "verify": "windows_verify_arm64", "runner": "windows-11-arm",
             "artifact": "cli-windows-arm64", "build_dir": "build/windows-arm64",
             "unsigned_prefix": "windows-unsigned-arm64",
-            "release_artifact": "cli-windows-arm64-release"},
+            "release_artifact": "cli-windows-arm64-release", "suffix": "arm64"},
     }
-    signer_sha = "bf8973a35eed944ca9731df4d2006c0a04124b10"
+    signer_sha = "95922c6b2a12b74c4109e05c4c34845c393e4579"
     for target, flow in windows_flows.items():
         stage = build["jobs"][flow["stage"]]
         require(stage.get("runs-on") == flow["runner"]
@@ -342,7 +343,8 @@ def validate(root=ROOT):
                 and signer.get("with") == {
                     "unsigned-artifact-id": "${{ needs." + flow["stage"] + ".outputs.artifact_id }}",
                     "unsigned-artifact-digest":
-                        "${{ needs." + flow["stage"] + ".outputs.artifact_digest }}"},
+                        "${{ needs." + flow["stage"] + ".outputs.artifact_digest }}",
+                    "artifact-suffix": flow["suffix"]},
                 "Windows signing must call only the centrally authorized immutable workflow: "
                 + target)
         verify_job = build["jobs"][flow["verify"]]
@@ -367,6 +369,7 @@ def validate(root=ROOT):
                         "${{ needs." + sign_name + ".outputs.signed-artifact-id }}",
                     "SIGNED_ARTIFACT_DIGEST":
                         "${{ needs." + sign_name + ".outputs.signed-artifact-digest }}",
+                    "SIGNED_ARTIFACT_SUFFIX": flow["suffix"],
                     "GITHUB_REPOSITORY_ID": "${{ github.repository_id }}",
                     "GITHUB_REPOSITORY_OWNER_ID": "${{ github.repository_owner_id }}",
                     "GITHUB_TOKEN": "${{ github.token }}"},
