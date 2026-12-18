@@ -148,11 +148,20 @@ def verify_signing_proof(root, config, revision, compile_input, unsigned_hash, a
         raise ValueError("signing proof requires verified CLI and native Libraries")
     paths = [entry["path"] for entry in signed]
     cli = "Resources/bin/macOS/" + config["cli"]
+
+    def signed_member(path):
+        # The CLI, compiler-generated native Libraries and bundled runtime
+        # libraries shipped beside the CLI (for example the pinned ONNX Runtime
+        # dylib) are the Mach-O images inside the notarized payload.
+        for prefix in ("Libraries/", "Resources/bin/macOS/"):
+            if path.startswith(prefix) and len(path) > len(prefix):
+                return not any(token in ("", ".", "..") for token in path.split("/")) \
+                    and "\\" not in path and ":" not in path
+        return False
+
     if (len(set(paths)) != len(paths)
             or not {cli, "Libraries/lib4d-arm64.dylib"} <= set(paths)
-            or any(path != cli and (not path.startswith("Libraries/")
-                   or any(token in ("", ".", "..") for token in path.split("/"))
-                   or "\\" in path or ":" in path) for path in paths)):
+            or any(not signed_member(path) for path in paths)):
         raise ValueError("signing proof paths must identify the configured CLI and native Libraries")
     return proof
 

@@ -534,10 +534,21 @@ def sign_release(root=ROOT, env=None, *, require_apple_signing=False):
         try:
             payload, staged = prepare_payload(root, scratch, config, unsigned)
             before = snapshot(staged)
-            mac = staged / "Resources/bin/macOS" / config["cli"]
+            mac_directory = staged / "Resources/bin/macOS"
+            mac = mac_directory / config["cli"]
             libraries = [path for path in sorted((staged / "Libraries").rglob("*"))
                          if path.is_file()]
             signed = [mac]
+            # Bundled runtime libraries beside the CLI (for example the pinned
+            # ONNX Runtime dylib loaded at run time) are Mach-O images inside the
+            # notarized payload, so notarization requires a Developer ID
+            # signature on each of them as well.
+            for path in sorted(mac_directory.rglob("*")):
+                if path == mac or not path.is_file() or path.is_symlink():
+                    continue
+                if path.suffix in {".dylib", ".so"}:
+                    macho_architectures(path)
+                    signed.append(path)
             for path in libraries:
                 try:
                     macho_architectures(path)

@@ -377,6 +377,33 @@ class ReleaseAssetsTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "verified CLI"):
             self.verify(signed=True)
 
+    def test_bundled_runtime_library_is_an_allowed_signed_member(self):
+        signing, proof = self.signed_assets()
+        proof["signedFiles"].append(
+            {"path": "Resources/bin/macOS/libonnxruntime.1.23.2.dylib", "verified": True})
+        signing.write_text(json.dumps(proof))
+        self.report["assets"][-1].update(
+            sha256=release_assets.sha256(signing), bytes=signing.stat().st_size)
+        self.save()
+        self.assertEqual(len(self.verify(signed=True)), 7)
+
+    def test_signed_proof_member_paths_cannot_escape_or_name_windows(self):
+        signing, proof = self.signed_assets()
+        for path in ("Resources/bin/Windows/example-cli.exe",
+                     "Resources/bin/macOS/../../escape.dylib",
+                     "Resources/bin/macOS/",
+                     "Resources/",
+                     "Resources/bin/macOS/sub/../../../escape.dylib"):
+            altered = copy.deepcopy(proof)
+            altered["signedFiles"].append({"path": path, "verified": True})
+            signing.write_text(json.dumps(altered))
+            self.report["assets"][-1].update(
+                sha256=release_assets.sha256(signing), bytes=signing.stat().st_size)
+            self.save()
+            with self.subTest(path=path), self.assertRaisesRegex(
+                    ValueError, "signing proof paths"):
+                self.verify(signed=True)
+
     def test_legacy_prefixed_signing_proof_cannot_approve_new_release(self):
         signing, proof = self.signed_assets()
         proof["releaseTag"] = "v0.1.0"
