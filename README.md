@@ -124,10 +124,10 @@ required); all other keys are optional:
 Decoded `value` shape for synthesis:
 
 ```json
-{"protocol":1,"version":"0.1.0","status":"completed",
- "audio":{"file":"/path/hello.wav","channels":2,"sample_rate":48000,
+{"protocol":1,"request_id":null,"status":"completed",
+ "audio":{"file":"/path/hello.wav","sample_rate":48000,"channels":2,
           "samples":295680,"duration_seconds":6.16},
- "frames":31,"text_chunks":["Hello from 4D."],"request_id":null}
+ "frames":31,"text_chunks":["Hello from 4D."]}
 ```
 
 ### Voice cloning (enrolled profiles)
@@ -143,8 +143,20 @@ where `encode.json` is a protocol-v1 request naming the reference WAV, the
 profile name and the exact transcript (schema in
 `Documentation/Classes/TTS.md`). Then use `"voice"; "me"` in `synthesize`.
 
-Profiles are stored under the cache folder's `voices/` directory and travel
+Profiles are stored under the cache folder's `profiles/` directory and travel
 with the cache — copy that folder to deploy a voice.
+
+## Documentation
+
+| Document | Contents |
+| --- | --- |
+| [`Documentation/Architecture.md`](Documentation/Architecture.md) | Process boundary, request-to-WAV flow, model roles, decode loop, packaging |
+| [`Documentation/CLI.md`](Documentation/CLI.md) | Every command, flag, exit status and protocol-v1 schema |
+| [`Documentation/Models.md`](Documentation/Models.md) | Pinned model pairs, file hashes, cache layout, verification |
+| [`Documentation/VoiceCloning.md`](Documentation/VoiceCloning.md) | Reference recordings, `encode-voice`, profile files, consent |
+| [`Documentation/Troubleshooting.md`](Documentation/Troubleshooting.md) | Symptom, cause, check and fix for real failure codes |
+| [`Documentation/Licensing.md`](Documentation/Licensing.md) | Component, dependency, ONNX Runtime and model notices |
+| [`Documentation/Classes/TTS.md`](component/MOSS-TTS/Documentation/Classes/TTS.md) | 4D class API reference shipped inside the component |
 
 ## Host project (this repository)
 
@@ -174,11 +186,13 @@ never uses a shell. The component quotes every argument itself.
 | `moss-tts voices --json [--cache-folder D]` | 0 / voice list + LF |
 | `moss-tts models --json [--cache-folder D]` | 0 / model cache state + LF |
 | `moss-tts devices --json` | 0 / declared no-playback capability |
-| `moss-tts status [--cache-folder D]` | 0 / cache summary |
+| `moss-tts status [--job-id ID]` | 0 / process and cache summary |
 | `moss-tts doctor --json [--cache-folder D]` | 0 / health report |
 | `moss-tts download-model [--cache-folder D]` | 0 / downloads both model pairs |
 | `moss-tts encode-voice --request r.json` | 0 / profile written |
-| Invalid/unknown/missing/duplicate args | 2 / empty / error JSON + LF |
+| `moss-tts serve` | 2 / empty / `unsupported_option` (no persistent worker in this build) |
+| Invalid/unknown/missing/duplicate args (after parsing) | 2 / empty / error JSON + LF |
+| Unknown flag or malformed command line (parser) | 2 / empty / parser diagnostics on stderr |
 
 Errors use one JSON line:
 
