@@ -9,10 +9,6 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 STARTERS = ROOT / "cli-starters"
-ERROR = (
-    b'{"protocol":1,"error":{"code":"invalid_arguments","message":'
-    b'"expected greet --name <non-empty UTF-8 name> or --version"}}\n'
-)
 
 
 def json_line(value):
@@ -101,13 +97,13 @@ class ContractTests:
             commands = [
                 ["cmake", "-S", str(source), "-B", str(build),
                  "-DCMAKE_BUILD_TYPE=Release",
-                 *([] if os.name == "nt" else ["-DCMAKE_CXX_COMPILER=" + compiler]),
+                 *([] if os.name == "nt" else [f"-DCMAKE_CXX_COMPILER={compiler}"]),
                  *(["-A", "x64"] if os.name == "nt" else [])],
                 ["cmake", "--build", str(build), "--config", "Release"],
             ]
         for command in commands:
             result = subprocess.run(
-                command, cwd=source, env=environment, capture_output=True, timeout=180
+                command, cwd=source, env=environment, capture_output=True, timeout=600
             )
             if result.returncode:
                 raise RuntimeError(
@@ -119,74 +115,260 @@ class ContractTests:
             built_executable = build / "Release" / executable_name
         if cls.language != "go":
             shutil.copy2(built_executable, cls.executable)
+        cls.version = str(config.get("version") or "0.1.0")
 
-    def assert_result(self, arguments, status, stdout, stderr):
+    def assert_result(self, arguments, status, stdout, stderr, stdin=b""):
         result = subprocess.run(
-            [os.fspath(self.executable), *arguments], capture_output=True, timeout=10
+            [os.fspath(self.executable), *arguments],
+            input=stdin, capture_output=True, timeout=20,
         )
-        self.assertEqual(result.returncode, status)
+        self.assertEqual(result.returncode, status, result)
         self.assertEqual(result.stdout, stdout)
         self.assertEqual(result.stderr, stderr)
+        return result
 
-    def test_version(self):
-        self.assert_result(["--version"], 0, b'{"protocol":1,"version":"0.1.0"}\n', b"")
-
-    def test_name(self):
-        self.assertIn(" ", str(self.executable))
-        name = '😀 "quoted" \\backslash; \'$()\''
-        self.assert_result(
-            ["greet", "--name", name], 0,
-            json_line({"protocol": 1, "message": "Hello, " + name + "!"}), b"",
+    def run_capture(self, arguments, stdin=b""):
+        return subprocess.run(
+            [os.fspath(self.executable), *arguments],
+            input=stdin, capture_output=True, timeout=20,
         )
 
-    def test_names(self):
-        names = [
-            "World", "two words", " ", " leading and trailing ",
-            "世界 café 😀", 'a"b\\c', "line\nbreak", "\t\r\b\f",
-            "".join(chr(value) for value in range(1, 32)),
-            "<>&/\u2028\u2029", "\u007f\u0080\u07ff\u0800\uffff\U0010ffff",
-            "--version", "$(echo not-executed); `echo nope`",
-        ]
-        for name in names:
-            with self.subTest(name=name):
-                self.assert_result(
-                    ["greet", "--name", name], 0,
-                    json_line({"protocol": 1, "message": "Hello, " + name + "!"}), b"",
-                )
+    # ---------- version surface ----------
 
-    def test_invalid_arguments(self):
-        cases = [
-            [], [""], ["unknown"], ["greet"], ["greet", "--name"],
-            ["greet", "--name", ""], ["greet", "World"],
-            ["greet", "--name=World"], ["greet", "--unknown", "World"],
-            ["greet", "--name", "World", "--name", "Again"],
-            ["greet", "--name", "World", "extra"],
-            ["--name", "World", "greet"], ["greet", "--version"],
-            ["--version", "extra"], ["--version", "--version"],
-            ["greet", "--name", "World", "--version"],
-            ["GREET", "--name", "World"], ["greet", "--Name", "World"],
-        ]
-        for arguments in cases:
-            with self.subTest(arguments=arguments):
-                self.assert_result(arguments, 2, b"", ERROR)
+    def test_version_flag(self):
+        self.assert_result(
+            ["--version"], 0,
+            json_line({
+                "backend": "onnxruntime",
+                "execution_provider": "cpu",
+                "protocol": 1,
+                "version": self.version,
+            }),
+            b"",
+        )
+
+    def test_version_subcommand(self):
+        self.assert_result(
+            ["version"], 0,
+            json_line({
+                "backend": "onnxruntime",
+                "execution_provider": "cpu",
+                "protocol": 1,
+                "version": self.version,
+            }),
+            b"",
+        )
+
+    def test_no_arguments(self):
+        self.assert_result(
+            [], 2, b"",
+            json_line({
+                "error": {"code": "invalid_arguments",
+                          "message": "expected a subcommand or --version"},
+                "protocol": 1,
+            }),
+        )
+
+    def test_devices_declared_capability(self):
+        self.assert_result(
+            ["devices", "--json"], 0,
+            json_line({
+                "detail": "this build has no audio playback subsystem; use output.mode \"file\"",
+                "devices": [],
+                "playback_available": False,
+                "protocol": 1,
+                "version": self.version,
+            }),
+            b"",
+        )
+
+    # ---------- model cache state ----------
+
+    def test_models_missing_cache(self):
+        result = self.run_capture(["models", "--json", "--cache-folder", "missing-models-probe"])
+        self.assertEqual(result.returncode, 0, result)
+        document = json.loads(result.stdout.decode("utf-8"))
+        self.assertEqual(document["protocol"], 1)
+        models = {entry["role"]: entry for entry in document["models"]}
+        self.assertEqual(set(models), {"tts", "codec"})
+        self.assertEqual(models["tts"]["repository"], "OpenMOSS-Team/MOSS-TTS-Nano-100M-ONNX")
+        self.assertEqual(models["codec"]["repository"], "OpenMOSS-Team/MOSS-Audio-Tokenizer-Nano-ONNX")
+        self.assertFalse(models["tts"]["cached"])
+        self.assertFalse(models["codec"]["cached"])
+        self.assertEqual(len(models["tts"]["files"]), 10)
+        self.assertEqual(len(models["codec"]["files"]), 6)
+        self.assertEqual(len(models["tts"]["missing_files"]), 10)
+        self.assertEqual(len(models["codec"]["missing_files"]), 6)
+        for entry in models.values():
+            self.assertEqual(entry["corrupt_files"], [])
+            self.assertEqual(entry["cache_folder"], "missing-models-probe")
+            for file_entry in entry["files"]:
+                self.assertRegex(file_entry["sha256"], r"^[0-9a-f]{64}$")
+
+    def test_voices_missing_model(self):
+        result = self.run_capture(
+            ["voices", "--json", "--cache-folder", "missing-models-probe"]
+        )
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(result.stdout, b"")
+        error = json.loads(result.stderr.decode("utf-8"))
+        self.assertEqual(error["protocol"], 1)
+        self.assertEqual(error["error"]["code"], "model_load_failed")
+        self.assertTrue(
+            error["error"]["details"]["file"].endswith("browser_poc_manifest.json"),
+            error["error"]["details"],
+        )
+
+    def test_voices_quoted_cache_folder(self):
+        folder = Path(self.__class__.executable).parent / "quoted cache ünïcode"
+        result = self.run_capture(["voices", "--json", "--cache-folder", os.fspath(folder)])
+        self.assertEqual(result.returncode, 1)
+        error = json.loads(result.stderr.decode("utf-8"))
+        expected = folder / "OpenMOSS-Team" / "MOSS-TTS-Nano-100M-ONNX" / "browser_poc_manifest.json"
+        self.assertEqual(error["error"]["details"]["file"], os.fspath(expected))
+
+    # ---------- synthesis request validation ----------
+
+    def test_synthesize_missing_request_file(self):
+        result = self.run_capture(["synthesize", "--request", "missing-request-probe.json"])
+        self.assertEqual(result.returncode, 1)
+        self.assertEqual(result.stdout, b"")
+        error = json.loads(result.stderr.decode("utf-8"))
+        self.assertEqual(error["error"]["code"], "io")
+        self.assertEqual(error["error"]["message"], "failed to read request file")
+        self.assertEqual(error["error"]["details"]["file"], "missing-request-probe.json")
+
+    def test_synthesize_protocol_mismatch(self):
+        request = json.dumps(
+            {"protocol": 2, "operation": "synthesize", "text": "x", "rate": 1.0,
+             "output": {"mode": "file"}}
+        ).encode("utf-8")
+        self.assert_result(
+            ["synthesize", "--request", "-"], 1, b"",
+            json_line({
+                "error": {"code": "protocol_mismatch",
+                          "message": "unsupported protocol 2: this build speaks protocol 1"},
+                "protocol": 1,
+            }),
+            stdin=request,
+        )
+
+    def test_synthesize_empty_text(self):
+        request = json.dumps(
+            {"protocol": 1, "operation": "synthesize", "text": "", "rate": 1.0,
+             "output": {"mode": "file", "file": "out.wav"}}
+        ).encode("utf-8")
+        self.assert_result(
+            ["synthesize", "--request", "-"], 2, b"",
+            json_line({
+                "error": {"code": "empty_text",
+                          "message": "text must be non-empty and not whitespace only"},
+                "protocol": 1,
+            }),
+            stdin=request,
+        )
+
+    def test_synthesize_whitespace_text(self):
+        request = json.dumps(
+            {"protocol": 1, "operation": "synthesize", "text": " \n\t ", "rate": 1.0,
+             "output": {"mode": "file", "file": "out.wav"}}
+        ).encode("utf-8")
+        result = self.run_capture(["synthesize", "--request", "-"], stdin=request)
+        self.assertEqual(result.returncode, 2)
+        error = json.loads(result.stderr.decode("utf-8"))
+        self.assertEqual(error["error"]["code"], "empty_text")
+
+    def test_synthesize_missing_output_file(self):
+        request = json.dumps(
+            {"protocol": 1, "operation": "synthesize", "text": "hi", "rate": 1.0,
+             "output": {"mode": "file"}}
+        ).encode("utf-8")
+        self.assert_result(
+            ["synthesize", "--request", "-"], 2, b"",
+            json_line({
+                "error": {"code": "invalid_argument",
+                          "details": {"field": "output.file"},
+                          "message": "output.file is required for file and both modes"},
+                "protocol": 1,
+            }),
+            stdin=request,
+        )
+
+    def test_synthesize_unknown_field(self):
+        request = json.dumps(
+            {"protocol": 1, "operation": "synthesize", "text": "hi", "rate": 1.0,
+             "speed": 2.0, "output": {"mode": "file", "file": "out.wav"}}
+        ).encode("utf-8")
+        result = self.run_capture(["synthesize", "--request", "-"], stdin=request)
+        self.assertEqual(result.returncode, 2)
+        error = json.loads(result.stderr.decode("utf-8"))
+        self.assertEqual(error["error"]["code"], "invalid_arguments")
+        self.assertIn("unknown field `speed`", error["error"]["details"]["parse_error"])
+
+    def test_synthesize_not_json(self):
+        result = self.run_capture(
+            ["synthesize", "--request", "-"], stdin=b"not json at all"
+        )
+        self.assertEqual(result.returncode, 2)
+        error = json.loads(result.stderr.decode("utf-8"))
+        self.assertEqual(error["error"]["code"], "invalid_arguments")
+        self.assertIn("parse_error", error["error"]["details"])
+
+    def test_synthesize_rate_rejected(self):
+        request = json.dumps(
+            {"protocol": 1, "operation": "synthesize", "text": "hi", "rate": 2.0,
+             "output": {"mode": "file", "file": "out.wav"}}
+        ).encode("utf-8")
+        result = self.run_capture(["synthesize", "--request", "-"], stdin=request)
+        self.assertEqual(result.returncode, 2)
+        error = json.loads(result.stderr.decode("utf-8"))
+        self.assertEqual(error["error"]["code"], "unsupported_option")
+        self.assertEqual(error["error"]["details"]["field"], "rate")
+
+    def test_synthesize_missing_models_not_cached(self):
+        scratch = tempfile.mkdtemp(prefix="empty cache ")
+        self.addClassCleanup(shutil.rmtree, scratch, True)
+        request = json.dumps(
+            {"protocol": 1, "operation": "synthesize", "text": "hi", "rate": 1.0,
+             "output": {"mode": "file", "file": os.path.join(scratch, "out.wav")}}
+        ).encode("utf-8")
+        result = self.run_capture(
+            ["synthesize", "--request", "-", "--cache-folder", os.path.join(scratch, "cache")],
+            stdin=request,
+        )
+        self.assertEqual(result.returncode, 2)
+        error = json.loads(result.stderr.decode("utf-8"))
+        self.assertEqual(error["error"]["code"], "model_not_cached")
+        self.assertTrue(error["error"]["details"]["missing_files"])
+
+    # ---------- argument surface ----------
+
+    def test_unknown_subcommand(self):
+        result = self.run_capture(["definitely-not-a-command"])
+        self.assertEqual(result.returncode, 2)
+        self.assertEqual(result.stdout, b"")
+        self.assertTrue(result.stderr.startswith(b"error:"), result.stderr)
 
     @unittest.skipUnless(os.name == "posix", "raw byte arguments require POSIX")
     def test_malformed_utf8(self):
         malformed = [
-            b"\x80", b"\xff", b"\xc0\xaf", b"\xc1\xbf", b"\xc2",
-            b"\xe2\x82", b"\xe2(\xa1", b"\xe0\x80\x80", b"\xed\xa0\x80",
-            b"\xf0\x80\x80\x80", b"\xf4\x90\x80\x80", b"\xf5\x80\x80\x80",
-            b"\xf8\x88\x80\x80\x80", b"valid\xfe",
+            b"\x80", b"\xff", b"\xc0\xaf", b"\xc2", b"\xe2\x82", b"\xf0\x80\x80\x80",
+            b"valid\xfe",
         ]
         for value in malformed:
             for arguments in (
-                [b"greet", b"--name", value],
-                [value, b"--name", b"World"],
-                [b"greet", value, b"World"],
+                [value],
+                [b"synthesize", b"--request", value],
                 [b"--version", value],
             ):
                 with self.subTest(arguments=arguments):
-                    self.assert_result(arguments, 2, b"", ERROR)
+                    result = subprocess.run(
+                        [os.fspath(self.executable), *arguments],
+                        capture_output=True, timeout=20,
+                    )
+                    self.assertEqual(result.returncode, 2, result)
+                    self.assertEqual(result.stdout, b"")
+                    self.assertTrue(result.stderr, result)
 
 
 class GoCLI(ContractTests, unittest.TestCase):

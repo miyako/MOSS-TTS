@@ -1,8 +1,8 @@
 {
-  "name": "4d-component-template",
+  "name": "MOSS-TTS",
   "version": "0.1.0",
   "private": true,
-  "description": "Deterministic UTF-8 greeting example",
+  "description": "Local text-to-speech synthesis with MOSS-TTS-Nano ONNX models via a bundled native CLI",
   "license": "MIT",
   "tool": {
     "platform": "macos",

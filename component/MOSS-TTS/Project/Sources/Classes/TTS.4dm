@@ -1,7 +1,7 @@
 property _cli : cs._CLI
 
 Class constructor($target : Text)
-	This._cli:=cs._CLI.new("component-cli"; $target)
+	This._cli:=cs._CLI.new("moss-tts"; $target)
 
 Function greet($name : Text)->$result : Object
 	$result:=This._decode(This._cli.execute(New collection("greet"; "--name"; $name)); "message")
