@@ -90,7 +90,7 @@ class ContractTests:
             environment.pop("CARGO_BUILD_TARGET", None)
             environment["CARGO_TARGET_DIR"] = str(root / "target")
             built_executable = root / "target" / "release" / executable_name
-            commands = [["cargo", "build", "--release", "--offline", "--locked"]]
+            commands = [["cargo", "build", "--release", "--locked"]]
         else:
             build = root / "build"
             built_executable = build / executable_name
