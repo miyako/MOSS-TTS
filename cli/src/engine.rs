@@ -246,7 +246,22 @@ fn init_ort(_threads: usize) -> Result<ort::environment::Environment, Error> {
         .filter(|path| path.exists());
     let builder = match library_path {
         Some(path) => ort::init_from(path),
+        // Release builds bundle the runtime library beside the executable;
+        // without it, ort::init() would panic inside dlopen. Dev builds keep
+        // the default dynamic-link search (target/debug, system paths).
+        #[cfg(debug_assertions)]
         None => Ok(ort::init()),
+        #[cfg(not(debug_assertions))]
+        None => {
+            return Err(Error::new(
+                Code::BackendError,
+                "ONNX Runtime library not found beside the executable",
+            )
+            .with_details(serde_json::json!({
+                "expected": onnxruntime_name(),
+                "hint": "install the onnxruntime shared library in the same directory as this executable"
+            })))
+        }
     };
     let environment = match builder {
         Ok(b) => b.with_name("moss-tts").build(),
