@@ -156,6 +156,39 @@ class WindowsSigningTests(unittest.TestCase):
         self.assertEqual(manifest["windows_signing"]["signed_artifact_metadata"]["size_in_bytes"], 200)
         self.assertEqual(manifest["binary_sha256"], self.sha256(signed))
 
+    def test_single_downloaded_artifact_wrapper_is_accepted(self):
+        _, signed = self.central_artifact()
+        download = self.root / "build/central-downloaded"
+        download.mkdir(parents=True)
+        os.replace(self.signed_dir, download / "windows-signed-789012-2")
+        with patch.object(windows_signing, "verify_signature") as signature, \
+                patch.object(windows_signing, "smoke_test"):
+            windows_signing.finalize(self.root, download)
+        signature.assert_called_once_with(
+            download / "windows-signed-789012-2/signed/example-cli.exe", "CN=Example")
+        self.assertEqual(self.binary.read_bytes(), signed)
+
+    def test_wrapper_directory_must_be_the_single_canonical_download(self):
+        self.central_artifact()
+        for name in ("windows-unsigned-789012-2", "windows-signed-789012", "signed"):
+            wrapped = self.root / "build" / "central-downloaded"
+            shutil.copytree(self.signed_dir, wrapped / name)
+            with self.subTest(name=name), self.assertRaisesRegex(
+                    ValueError, "unexpected or missing files"):
+                windows_signing.verify_central_artifact(
+                    self.root, {"cli": "example-cli"},
+                    self.root / "build/windows-x64/example-cli.exe",
+                    self.root / "build/windows-x64/build-manifest.json", wrapped)
+            shutil.rmtree(wrapped)
+        sibling = self.root / "build" / "central-mixed"
+        shutil.copytree(self.signed_dir, sibling / "a")
+        shutil.copytree(self.signed_dir, sibling / "b")
+        with self.assertRaisesRegex(ValueError, "unexpected or missing files"):
+            windows_signing.verify_central_artifact(
+                self.root, {"cli": "example-cli"},
+                self.root / "build/windows-x64/example-cli.exe",
+                self.root / "build/windows-x64/build-manifest.json", sibling)
+
     def test_central_evidence_must_match_repository_event_run_and_artifacts(self):
         evidence, _ = self.central_artifact()
         mutations = (

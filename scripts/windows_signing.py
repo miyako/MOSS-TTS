@@ -186,6 +186,13 @@ def verify_central_artifact(root, config, binary, manifest, signed_dir, machine=
     signed_dir = Path(signed_dir).resolve()
     if signed_dir.is_symlink() or not signed_dir.is_dir():
         raise ValueError("central signed artifact directory is missing or unsafe")
+    # actions/download-artifact@v4 always extracts into a directory named after
+    # the artifact, even when a single artifact id is requested, so descend
+    # through that one canonical wrapper instead of trusting a caller-chosen path.
+    entries = sorted(signed_dir.iterdir())
+    if (len(entries) == 1 and entries[0].is_dir() and not entries[0].is_symlink()
+            and re.fullmatch(r"windows-signed-[0-9]+-[0-9]+", entries[0].name)):
+        signed_dir = entries[0]
     expected_names = {"evidence.json", "original/" + binary.name, "signed/" + binary.name}
     actual_names = {
         path.relative_to(signed_dir).as_posix()
