@@ -240,7 +240,7 @@ class ReleaseAssetsTests(unittest.TestCase):
                 "repository_id": "123456", "head_sha": self.revision, "size_in_bytes": 100,
             },
             "signed_artifact_metadata": {
-                "id": "456789", "name": "windows-signed-789012-2",
+                "id": "456789", "name": "windows-signed-789012-2-x64",
                 "digest": "2" * 64, "run_id": "789012",
                 "repository_id": "123456", "head_sha": self.revision, "size_in_bytes": 200,
             },
@@ -291,7 +291,7 @@ class ReleaseAssetsTests(unittest.TestCase):
             "size_in_bytes": 300}
         arm64_signing["signed_artifact_metadata"] = {
             **arm64_signing["signed_artifact_metadata"], "id": "654321", "digest": "4" * 64,
-            "size_in_bytes": 400}
+            "size_in_bytes": 400, "name": "windows-signed-789012-2-arm64"}
         arm64_signing["evidence"] = {
             **arm64_signing["evidence"],
             "source": {**arm64_signing["evidence"]["source"],
@@ -319,6 +319,11 @@ class ReleaseAssetsTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "artifact metadata"):
             self.verify()
         signing["signed_artifact_metadata"]["digest"] = "2" * 64
+        signing["signed_artifact_metadata"]["name"] = "windows-signed-789012-2-ARM64"
+        self.save()
+        with self.assertRaisesRegex(ValueError, "artifact metadata"):
+            self.verify()
+        signing["signed_artifact_metadata"]["name"] = "windows-signed-789012-2-x64"
         self.report["steps"]["windows_signing"] = {"status": "not_run"}
         self.save()
         with self.assertRaisesRegex(ValueError, "Windows signing policy"):
