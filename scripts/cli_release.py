@@ -114,6 +114,11 @@ def build_universal(root, config, require_execution):
     for arch in ("x86_64", "arm64"):
         subprocess.run(["lipo", str(universal), "-verify_arch", arch], check=True)
     universal.chmod(0o755)
+    # Stage the runtime here: this function clears build/macos-universal, so the
+    # library left there by an earlier assembly is gone and a later chmod would
+    # fail with a bare FileNotFoundError (observed in run 50419777843).
+    runtime_mac = verify_ort(root, "macos-arm64")
+    shutil.copyfile(runtime_mac, mac / "libonnxruntime.1.23.2.dylib")
     (mac / "libonnxruntime.1.23.2.dylib").chmod(0o755)
     return mac
 
@@ -215,11 +220,6 @@ def build_release(root, config, revision):
         if manifest.get("execution") != "passed":
             raise ValueError("CLI release requires a natively tested executable: " + target)
         verify_ort(root, target)
-    runtime_mac = root / "build" / "macos-arm64" / "libonnxruntime.1.23.2.dylib"
-    if not runtime_mac.is_file():
-        raise ValueError("macOS ONNX Runtime library is missing from the native build area")
-    shutil.copyfile(runtime_mac, universal / "libonnxruntime.1.23.2.dylib")
-    (universal / "libonnxruntime.1.23.2.dylib").chmod(0o755)
     pack(universal, [cli, "libonnxruntime.1.23.2.dylib"],
          staging / names["macos-universal"])
     entries = [{"asset": names["macos-universal"],

@@ -43,6 +43,29 @@ class CliReleaseTests(unittest.TestCase):
             "performed": True, "identity_sha1": "f" * 40,
             "notarization": "Accepted", "log_id": "12345678-1234-4321-8765-123456789abc"}}
 
+    def test_universal_staging_recreates_the_runtime_beside_the_lipo(self):
+        for target in ("macos-x64", "macos-arm64"):
+            directory = self.root / "build" / target
+            directory.mkdir(parents=True)
+            (directory / "example-cli").write_bytes(b"slice: " + target.encode())
+        runtime = self.root / "build" / "macos-arm64" / "libonnxruntime.1.23.2.dylib"
+        runtime.write_bytes(b"runtime")
+
+        def fake_lipo(command, check):
+            if command[1] == "-create":
+                Path(command[command.index("-output") + 1]).write_bytes(b"universal")
+
+        with patch.object(cli_release, "verify", return_value={"execution": "passed"}), \
+                patch.object(cli_release, "verify_ort", return_value=runtime), \
+                patch.object(cli_release.subprocess, "run", side_effect=fake_lipo):
+            staged = cli_release.build_universal(self.root, {"cli": "example-cli"}, True)
+
+        self.assertEqual(staged, self.root / "build" / "macos-universal")
+        self.assertEqual((staged / "example-cli").read_bytes(), b"universal")
+        library = staged / "libonnxruntime.1.23.2.dylib"
+        self.assertEqual(library.read_bytes(), b"runtime")
+        self.assertEqual(library.stat().st_mode & 0o777, 0o755)
+
     def test_asset_names_follow_the_configured_cli(self):
         self.assertEqual(cli_release.asset_names("moss-tts"), {
             "macos-universal": "moss-tts-cli-macos-universal.zip",
