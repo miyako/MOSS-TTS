@@ -288,7 +288,7 @@ class ReleaseAssetsTests(unittest.TestCase):
             "binary_sha256": hashlib.sha256(b"signed arm64 executable").hexdigest()})
         arm64_signing["unsigned_artifact_metadata"] = {
             **arm64_signing["unsigned_artifact_metadata"], "id": "567890", "digest": "3" * 64,
-            "size_in_bytes": 300}
+            "size_in_bytes": 300, "name": "windows-unsigned-arm64-789012-2"}
         arm64_signing["signed_artifact_metadata"] = {
             **arm64_signing["signed_artifact_metadata"], "id": "654321", "digest": "4" * 64,
             "size_in_bytes": 400, "name": "windows-signed-789012-2-arm64"}
@@ -324,6 +324,11 @@ class ReleaseAssetsTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "artifact metadata"):
             self.verify()
         signing["signed_artifact_metadata"]["name"] = "windows-signed-789012-2-x64"
+        arm64_signing["unsigned_artifact_metadata"]["name"] = "windows-unsigned-789012-2-arm64"
+        self.save()
+        with self.assertRaisesRegex(ValueError, "artifact metadata"):
+            self.verify()
+        arm64_signing["unsigned_artifact_metadata"]["name"] = "windows-unsigned-arm64-789012-2"
         self.report["steps"]["windows_signing"] = {"status": "not_run"}
         self.save()
         with self.assertRaisesRegex(ValueError, "Windows signing policy"):

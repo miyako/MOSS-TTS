@@ -95,11 +95,18 @@ def verify_windows_signing(manifest, config, repository, revision):
             "repository_id": str(source["repository_id"]),
             "head_sha": revision,
         }
-        # A caller that signs more than one executable in a run appends an
-        # artifact-suffix, so the signed name carries one canonical slug.
-        name = "windows-" + kind + "-" + str(source["run_id"]) + "-" + str(source["run_attempt"])
-        pattern = re.escape(name) + (
-            r"(?:-[a-z0-9](?:[a-z0-9-]{0,14}[a-z0-9])?)?" if kind == "signed" else "")
+        # Two signings in one run are told apart by one canonical slug, which
+        # sits after the architecture word for the unsigned upload
+        # (windows-unsigned-arm64-<run>-<attempt>) and after the run suffix for
+        # the central output (windows-signed-<run>-<attempt>-arm64).
+        slug = r"[a-z0-9](?:[a-z0-9-]{0,14}[a-z0-9])?"
+        stem = str(source["run_id"]) + "-" + str(source["run_attempt"])
+        pattern = re.escape("windows-" + kind + "-")
+        if kind == "unsigned":
+            pattern += "(?:" + slug + "-)?"
+        pattern += re.escape(stem)
+        if kind == "signed":
+            pattern += "(?:-" + slug + ")?"
         if (not isinstance(artifact, dict)
                 or any(str(artifact.get(key)) != value for key, value in expected.items())
                 or not re.fullmatch(pattern, str(artifact.get("name", "")))
