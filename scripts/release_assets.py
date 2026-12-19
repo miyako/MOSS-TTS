@@ -252,7 +252,8 @@ def verify_assets(root, repository, tag, revision, apple_signing=False):
             or cli_evidence.get("commit") != revision
             or cli_evidence.get("version") != config["version"]
             or not isinstance(cli_evidence.get("assets"), list)
-            or [entry.get("asset") for entry in cli_evidence["assets"]]
+            or [entry.get("asset") for entry in cli_evidence["assets"]] != cli_expected_names
+            or [entry.get("path") for entry in cli_evidence["assets"]]
             != ["dist/" + asset for asset in cli_expected_names]):
         raise ValueError("CLI release evidence does not match the release revision and asset names")
     if apple_signing:
@@ -272,7 +273,7 @@ def verify_assets(root, repository, tag, revision, apple_signing=False):
             or [asset.get("path") for asset in assets] != component_expected
             or report.get("artifact") != assets[0]):
         raise ValueError("acceptance evidence does not list the exact policy-required assets")
-    cli_assets = {entry["asset"]: entry for entry in cli_evidence["assets"]}
+    cli_assets = {entry["path"]: entry for entry in cli_evidence["assets"]}
     assets += [dict(cli_assets[asset_path], path=asset_path)
                for asset_path in expected[len(component_expected):]]
     if len(assets) != len(expected):

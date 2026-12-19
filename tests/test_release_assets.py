@@ -68,8 +68,8 @@ class ReleaseAssetsTests(unittest.TestCase):
             payload = self.root / "dist" / name
             payload.write_bytes(b"staged standalone CLI archive: " + name.encode())
             self.cli_assets.append({
-                "asset": "dist/" + name, "sha256": release_assets.sha256(payload),
-                "bytes": payload.stat().st_size})
+                "asset": name, "path": "dist/" + name,
+                "sha256": release_assets.sha256(payload), "bytes": payload.stat().st_size})
         (self.root / "build").mkdir(exist_ok=True)
         (self.root / "build" / "cli-release.json").write_text(json.dumps({
             "schema": 1, "cli": "example-cli", "version": self.fixture.config["version"],
