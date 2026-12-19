@@ -178,7 +178,12 @@ class WindowsSigningTests(unittest.TestCase):
                           metadata("windows-signed-789012-2-arm64")):
             with patch.dict(os.environ, {"SIGNED_ARTIFACT_SUFFIX": "arm64"}):
                 verified = VERIFY_ARTIFACT_METADATA("456789", digest, "signed")
-            self.assertEqual(verified["name"], "windows-signed-789012-2-arm64")
+                self.assertEqual(verified["name"], "windows-signed-789012-2-arm64")
+                # The ARM64 target's label also carries the architecture; the
+                # name must still contain exactly one suffix.
+                self.assertEqual(
+                    VERIFY_ARTIFACT_METADATA("456789", digest, "signed-arm64")["name"],
+                    "windows-signed-789012-2-arm64")
         with patch.object(windows_signing.urllib.request, "urlopen",
                           side_effect=lambda *args, **kwargs:
                           metadata("windows-signed-789012-2")):

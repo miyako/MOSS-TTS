@@ -173,11 +173,16 @@ def verify_artifact_metadata(artifact_id, expected_digest, label):
     except (OSError, ValueError, urllib.error.URLError, TimeoutError):
         raise ValueError("GitHub " + label + " artifact metadata could not be verified") from None
     run = metadata.get("workflow_run") if isinstance(metadata, dict) else None
-    expected_name = "windows-" + label + "-" + run_id + "-" + attempt
     if label.startswith("signed"):
+        # The architecture lives in the declared suffix, never in the label:
+        # "signed-arm64" therefore expects windows-signed-<run>-<attempt>-arm64,
+        # not the doubled ...-arm64-...-arm64 that a naive concatenation gives.
         suffix = signed_suffix()
+        expected_name = "windows-signed-" + run_id + "-" + attempt
         if suffix:
             expected_name += "-" + suffix
+    else:
+        expected_name = "windows-" + label + "-" + run_id + "-" + attempt
     if (not isinstance(run, dict)
             or str(metadata.get("id")) != artifact_id
             or metadata.get("name") != expected_name
