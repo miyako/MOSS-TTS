@@ -309,6 +309,8 @@ jobs:
           --require-apple-signing
       - name: Publish the staged CLI release assets into dist/
         run: python scripts/cli_release.py --publish-stage
+      - name: Keep the CLI release evidence inside dist for publishing
+        run: cp build/cli-release.json dist/cli-release.json
       - uses: actions/upload-artifact@v4
         with:
           name: compiled-release
@@ -317,7 +319,7 @@ jobs:
             dist/*.dmg
             dist/*-signing.json
             dist/*.acceptance.json
-            build/cli-release.json
+            dist/cli-release.json
           if-no-files-found: error
           retention-days: 7
       - name: Retain source, compiler and final-host diagnostics even on failure
@@ -353,7 +355,11 @@ jobs:
           name: compiled-release
           path: dist
       - name: Restore the CLI release evidence beside the build outputs
-        run: mkdir -p build && mv dist/cli-release.json build/cli-release.json
+        run: |
+          mkdir -p build
+          found=$(find dist -name cli-release.json -print -quit)
+          test -n "$found"
+          mv "$found" build/cli-release.json
       - name: Create the tag and release only after final asset validation
         env:
           GH_TOKEN: ${{ github.token }}
