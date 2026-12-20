@@ -321,12 +321,16 @@ def publish(root, repository, tag, revision, apple_signing=False, *, create_tag=
         create_release_tag(root, repository, tag, revision)
     else:
         verify_tag(root, tag, revision)
+    _, windows_signing = release_policies(root)
     notes = (
-        "Compiled component with universal macOS and x64 Windows CLI resources. "
+        "Compiled component with universal macOS and x64/ARM64 Windows CLI resources. "
         "Class/method source is excluded; the exact final ZIP passed compiled-host acceptance. "
         + ("macOS CLI and native libraries are Developer ID signed; the DMG is notarized and stapled. "
            "The dependency-manager ZIP was repacked from that final mounted DMG. "
-           if apple_signing else "Unsigned release; no Apple credentials were used. ")
+           if apple_signing else "Unsigned macOS payload; no Apple credentials were used. ")
+        + ("Both Windows CLIs are Authenticode signed with timestamped publisher signatures from the "
+           "central signing workflow; the signatures are bound into the accepted native manifests. "
+           if windows_signing else "Unsigned Windows CLIs; central Authenticode was not requested. ")
         + "Adjacent acceptance evidence binds the assets, source revision, native manifests and host reports. "
         "Native Intel/Windows 4D and installed-release download checks remain separate observations.")
     subprocess.run(["gh", "release", "create", tag, *(str(path) for path in assets),
