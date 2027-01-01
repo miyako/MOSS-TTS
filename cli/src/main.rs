@@ -22,7 +22,7 @@ use error::{Code, Error};
 use protocol::ValidatedRequest;
 
 /// Component/CLI version, sourced from the Cargo package manifest so that
-/// Bump version only has to synchronize Cargo.toml/Cargo.lock metadata.
+/// The combined Build only has to synchronize Cargo.toml/Cargo.lock metadata.
 const COMPONENT_VERSION: &str = env!("CARGO_PKG_VERSION");
 
 #[derive(Parser)]

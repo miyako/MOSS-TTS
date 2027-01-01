@@ -41,6 +41,16 @@ def release_revision(root):
         raise ValueError("Windows signing requires the exact release checkout")
 
 
+def dispatch_revision():
+    """Return the original workflow run SHA, not the bumped release commit."""
+    dispatch = os.environ.get("DISPATCH_SHA") or os.environ.get("GITHUB_SHA") or os.environ.get("RELEASE_SHA", "")
+    if os.environ.get("DISPATCH_SHA") and os.environ.get("GITHUB_SHA") not in ("", dispatch):
+        raise ValueError("dispatch SHA does not match the workflow context")
+    if not re.fullmatch(r"[0-9a-f]{40}", dispatch):
+        raise ValueError("Windows signing requires the exact dispatch checkout")
+    return dispatch
+
+
 def regular(path):
     if not path.is_file() or any(item.is_symlink() for item in (path, *path.parents)):
         raise ValueError("Windows signing requires regular files without symlinks: " + str(path))
@@ -152,7 +162,7 @@ def verify_artifact_metadata(artifact_id, expected_digest, label):
     api_url = "https://api.github.com"
     run_id = os.environ.get("GITHUB_RUN_ID", "")
     attempt = os.environ.get("GITHUB_RUN_ATTEMPT", "")
-    revision = os.environ.get("RELEASE_SHA", "")
+    revision = dispatch_revision()
     repository_id = os.environ.get("GITHUB_REPOSITORY_ID", "")
     if (not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repository)
             or not token or not re.fullmatch(r"[0-9]+", run_id)
@@ -239,7 +249,8 @@ def verify_central_artifact(root, config, binary, manifest, signed_dir, machine=
         "@95922c6b2a12b74c4109e05c4c34845c393e4579"
     )
     repository = os.environ.get("GITHUB_REPOSITORY", "")
-    revision = os.environ.get("RELEASE_SHA", "")
+    release_revision(root)
+    revision = dispatch_revision()
     input_id = os.environ.get("INPUT_UNSIGNED_ARTIFACT_ID", "")
     input_digest = digest(os.environ.get("INPUT_UNSIGNED_ARTIFACT_DIGEST", ""), "unsigned artifact digest")
     signed_id = os.environ.get("SIGNED_ARTIFACT_ID", "")

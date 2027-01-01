@@ -148,11 +148,11 @@ class ContractTests:
         )
 
     def test_version_literal(self):
-        # Bump version rewrites this literal version response surface.
+        # combined Build rewrites this literal version response surface.
         self.assert_result(
             ["--version"], 0,
             b'{"backend":"onnxruntime","execution_provider":"cpu",'
-            b'"protocol":1,"version":"0.1.0"}\n',
+            b'"protocol":1,"version":"21.0.0"}\n',
             b"",
         )
 

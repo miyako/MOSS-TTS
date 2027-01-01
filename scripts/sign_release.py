@@ -344,7 +344,7 @@ def prepare_payload(root, scratch, config, unsigned):
     """Reproduce the unsigned artifact to bind every archive byte to compilation."""
     mirror = scratch / "inputs"
     mirror.mkdir()
-    for name in ("template.json", "package.json", "LICENSE"):
+    for name in ("template.json", "package.json", "LICENSE", "Info.plist"):
         shutil.copy2(root / name, mirror / name)
     component = root / "component" / config["repository"]
     if component.is_symlink() or component.parent.is_symlink():
@@ -534,9 +534,11 @@ def sign_release(root=ROOT, env=None, *, require_apple_signing=False):
         try:
             payload, staged = prepare_payload(root, scratch, config, unsigned)
             before = snapshot(staged)
-            mac_directory = staged / "Resources/bin/macOS"
+            contents = staged / "Contents"
+            resource_root = contents if contents.is_dir() else staged
+            mac_directory = resource_root / "Resources/bin/macOS"
             mac = mac_directory / config["cli"]
-            libraries = [path for path in sorted((staged / "Libraries").rglob("*"))
+            libraries = [path for path in sorted((resource_root / "Libraries").rglob("*"))
                          if path.is_file()]
             signed = [mac]
             # Bundled runtime libraries beside the CLI (for example the pinned
