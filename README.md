@@ -181,7 +181,7 @@ never uses a shell. The component quotes every argument itself.
 
 | Invocation | Status / stdout / stderr |
 | --- | --- |
-| `moss-tts --version` | 0 / `{"protocol":1,"version":"21.0.0"}` + LF / empty |
+| `moss-tts --version` | 0 / `{"protocol":1,"version":"21.0.1"}` + LF / empty |
 | `moss-tts synthesize --request r.json` | 0 / synthesis response + LF / empty |
 | `moss-tts voices --json [--cache-folder D]` | 0 / voice list + LF |
 | `moss-tts models --json [--cache-folder D]` | 0 / model cache state + LF |

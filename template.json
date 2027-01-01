@@ -6,6 +6,6 @@
   "cli": "moss-tts",
   "language": "rust",
   "feature": "Local text-to-speech synthesis with MOSS-TTS-Nano ONNX models via a bundled native CLI",
-  "version": "21.0.0",
+  "version": "21.0.1",
   "feature_class": "TTS"
 }

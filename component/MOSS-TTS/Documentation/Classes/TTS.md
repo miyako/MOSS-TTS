@@ -20,7 +20,7 @@ All methods are synchronous and enforce a finite process timeout: 30–60 s for
 queries and `options.timeout` seconds (1–3600, default 300) for synthesis.
 Success is `{ok:true, stdout:Text, stderr:Text, exitCode:0, value:Object}`;
 for `version`, `value` is
-`{"backend":"onnxruntime","execution_provider":"cpu","protocol":1,"version":"21.0.0"}`.
+`{"backend":"onnxruntime","execution_provider":"cpu","protocol":1,"version":"21.0.1"}`.
 Failures have `ok:false` and `error:{code,message{,details}}`; when the CLI
 writes a protocol error object to stderr, its `code`/`message`/`details` are
 adopted so 4D callers can branch on stable codes such as `model_not_cached`,
@@ -73,7 +73,7 @@ End if
 $tool:=cs.Moss.TTS.new($target)
 
 var $result : Object
-$result:=$tool.version()  // {ok:true, value:{protocol:1, version:"21.0.0", ...}}
+$result:=$tool.version()  // {ok:true, value:{protocol:1, version:"21.0.1", ...}}
 
 var $options : Object
 $options:=New object("text"; "Hello from 4D."; "outputFile"; "/tmp/hello.wav"; "voice"; "Junhao")

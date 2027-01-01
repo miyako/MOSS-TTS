@@ -4,21 +4,21 @@
     "casesPath": "/cases",
     "cases": [
       {
-        "stdout": "{\"backend\":\"onnxruntime\",\"execution_provider\":\"cpu\",\"protocol\":1,\"version\":\"21.0.0\"}\n",
+        "stdout": "{\"backend\":\"onnxruntime\",\"execution_provider\":\"cpu\",\"protocol\":1,\"version\":\"21.0.1\"}\n",
         "stderr": "",
         "exitCode": 0,
         "value": {
           "backend": "onnxruntime",
           "execution_provider": "cpu",
           "protocol": 1,
-          "version": "21.0.0"
+          "version": "21.0.1"
         }
       }
     ],
     "assertions": [
       {
         "path": "/version/stdout",
-        "equals": "{\"backend\":\"onnxruntime\",\"execution_provider\":\"cpu\",\"protocol\":1,\"version\":\"21.0.0\"}\n"
+        "equals": "{\"backend\":\"onnxruntime\",\"execution_provider\":\"cpu\",\"protocol\":1,\"version\":\"21.0.1\"}\n"
       },
       {
         "path": "/version/value",
@@ -26,12 +26,12 @@
           "backend": "onnxruntime",
           "execution_provider": "cpu",
           "protocol": 1,
-          "version": "21.0.0"
+          "version": "21.0.1"
         }
       },
       {
         "path": "/version/value/version",
-        "equals": "21.0.0"
+        "equals": "21.0.1"
       },
       {
         "path": "/models/ok",
@@ -298,7 +298,7 @@
         "path": "/renamedExecutable",
         "equals": {
           "ok": true,
-          "stdout": "{\"backend\":\"onnxruntime\",\"execution_provider\":\"cpu\",\"protocol\":1,\"version\":\"21.0.0\"}\n",
+          "stdout": "{\"backend\":\"onnxruntime\",\"execution_provider\":\"cpu\",\"protocol\":1,\"version\":\"21.0.1\"}\n",
           "stderr": "",
           "exitCode": 0
         }
