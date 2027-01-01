@@ -50,7 +50,7 @@ moss-tts doctor --json    # validates runtime, models, normalizer and voices
 ```
 
 (`moss-tts` is the standalone CLI from the release assets, or the component's
-bundled copy under `MOSS-TTS.4dbase/Resources/bin/`.)
+bundled copy under `MOSS-TTS.4dbase/Contents/Resources/bin/`.)
 
 Default cache locations:
 
@@ -181,7 +181,7 @@ never uses a shell. The component quotes every argument itself.
 
 | Invocation | Status / stdout / stderr |
 | --- | --- |
-| `moss-tts --version` | 0 / `{"protocol":1,"version":"0.1.0"}` + LF / empty |
+| `moss-tts --version` | 0 / `{"protocol":1,"version":"21.0.0"}` + LF / empty |
 | `moss-tts synthesize --request r.json` | 0 / synthesis response + LF / empty |
 | `moss-tts voices --json [--cache-folder D]` | 0 / voice list + LF |
 | `moss-tts models --json [--cache-folder D]` | 0 / model cache state + LF |
@@ -258,7 +258,7 @@ CLI contract vectors, real 4D source and compiled host tests, and publishes
 
 ## Release pipeline and maintenance
 
-Releases are driven by three Actions workflows (`CI`, `Bump version`, `Build`),
+Releases are driven by two Actions workflows (`CI`, `Build`), with Build performing the version bump and prepared-source preflight,
 whose semantics are pinned by the bounded configuration in
 `workflow-contract.json` and validated offline with
 `python3 scripts/workflow_contract.py --root .` (pinned parser from
@@ -277,3 +277,23 @@ the six repository secrets once per repository with
 (see AGENTS.md, section *user-owned-credential-setup-and-reuse*). Windows
 Authenticode signing of the bundled CLI goes through the centrally authorized
 [4d-windows-signing](https://github.com/miyako/4d-windows-signing) workflow.
+
+
+## Component package layout and releases
+
+The authoritative component version is stored in the root `Info.plist` and is
+synchronized with `package.json`, `template.json`, CLI metadata, documentation
+and host contracts. Release archives contain `<repository>.4dbase/Contents/`
+with `Contents/Info.plist` and the component resources under `Contents/`.
+
+For tool4d 20.8 host acceptance only, `scripts/test_4d.py` stages a temporary
+exact-byte runtime view with the archived `.4DZ`, `Resources`, and `Libraries`
+adjacent to one another. This view is test-only and is never substituted for the
+strict `Contents/`-based release ZIP.
+
+Run **Build** on `main` with the optional semantic `mode` input (patch is the
+default). One dispatch bumps and synchronizes the plist and other version
+surfaces, commits the prepared source, validates that exact commit, and uses
+the bumped version as the prefix-free tag. The former standalone version-bump
+workflow is no longer used. Existing tags, releases and signing policy entries
+are not rewritten.

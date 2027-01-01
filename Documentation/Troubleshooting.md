@@ -19,9 +19,9 @@ On a nonzero exit status `_run` parses the single JSON line on stderr and copies
 CLI-level evidence from the bundled executable:
 
 ```sh
-MOSS-TTS.4dbase/Resources/bin/macOS/moss-tts doctor --json
-MOSS-TTS.4dbase/Resources/bin/macOS/moss-tts models --json
-MOSS-TTS.4dbase/Resources/bin/macOS/moss-tts status
+MOSS-TTS.4dbase/Contents/Resources/bin/macOS/moss-tts doctor --json
+MOSS-TTS.4dbase/Contents/Resources/bin/macOS/moss-tts models --json
+MOSS-TTS.4dbase/Contents/Resources/bin/macOS/moss-tts status
 ```
 
 Success writes exactly one JSON line on stdout and nothing on stderr. Failure writes one JSON error line on stderr and an empty stdout:
@@ -70,7 +70,7 @@ Exit status is 2 for caller errors and 1 for runtime failures. Do not read a 0 f
 
 **Cause.** In a release build the CLI resolves `libonnxruntime.1.23.2.dylib` (macOS) or `onnxruntime.dll` (Windows) from its own directory only; when the file is absent it returns `backend_error` with `details.expected` and a `hint` instead of attempting a system search.
 
-**Check.** List the executable's folder: `MOSS-TTS.4dbase/Resources/bin/macOS/` must contain `moss-tts` and `libonnxruntime.1.23.2.dylib` side by side. `moss-tts doctor --json` will not reveal this: its `runtime:onnxruntime` check is a declaration (`"library":"libonnxruntime beside executable"`), not a load.
+**Check.** List the executable's folder: `MOSS-TTS.4dbase/Contents/Resources/bin/macOS/` must contain `moss-tts` and `libonnxruntime.1.23.2.dylib` side by side. `moss-tts doctor --json` will not reveal this: its `runtime:onnxruntime` check is a declaration (`"library":"libonnxruntime beside executable"`), not a load.
 
 **Fix.** Restore the library from the release asset or re-run `python3 scripts/ci_config.py assemble --root .` on a build host. Never place the library in a PATH directory or a system folder; that resolution path does not exist in a release build. Debug builds (`cargo run`) keep the default dynamic-link search instead.
 
@@ -102,7 +102,7 @@ Exit status is 2 for caller errors and 1 for runtime failures. Do not read a 0 f
 
 **Cause.** Local builds are unsigned and unnotarized. The repository's signed release assets are notarized, but a locally assembled package is not, and macOS quarantine can block the unsigned executable.
 
-**Check.** `xattr -l MOSS-TTS.4dbase/Resources/bin/macOS/moss-tts` shows a `com.apple.quarantine` attribute on a quarantined copy. A blocked executable never reaches the CLI, so there is no `error.code` from stderr: the process either dies without output (`Killed: 9`, `exitCode` Null, hence `process_terminated`) or the component reports `launch_failed`/`process_error`.
+**Check.** `xattr -l MOSS-TTS.4dbase/Contents/Resources/bin/macOS/moss-tts` shows a `com.apple.quarantine` attribute on a quarantined copy. A blocked executable never reaches the CLI, so there is no `error.code` from stderr: the process either dies without output (`Killed: 9`, `exitCode` Null, hence `process_terminated`) or the component reports `launch_failed`/`process_error`.
 
 **Fix.** Use the signed release asset for deployed applications. For a local build on your own machine, clear the attribute on your own copy (`xattr -d com.apple.quarantine <path>`) or rebuild it locally so it was never quarantined. Do not add a runtime trust bypass to the component; per `AGENTS.md` the pipeline treats signing as the supported path.
 
