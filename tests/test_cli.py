@@ -152,7 +152,7 @@ class ContractTests:
         self.assert_result(
             ["--version"], 0,
             b'{"backend":"onnxruntime","execution_provider":"cpu",'
-            b'"protocol":1,"version":"21.0.1"}\n',
+            b'"protocol":1,"version":"21.0.2"}\n',
             b"",
         )
 
